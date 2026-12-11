@@ -1,0 +1,41 @@
+# Ignorer tous les fichiers images par défaut
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Autoriser uniquement les 27 grilles vierges de remplacement
+!Fiche00.png
+!Fiche01.png
+!Fiche02.png
+!Fiche03.png
+!Fiche04.png
+!Fiche05.png
+!Fiche06.png
+!Fiche07.png
+!Fiche08.png
+!Fiche09.png
+!Fiche10.png
+!Fiche11.png
+!Fiche12.png
+!Fiche13.png
+!Fiche14.png
+!Fiche15.png
+!Fiche16.png
+!Fiche17.png
+!Fiche18.png
+!Fiche19.png
+!Fiche20.png
+!Fiche21.png
+!Fiche22.png
+!Fiche23.png
+!Fiche24.png
+!Fiche25.png
+!Fiche26.png
+
+# Fichiers temporaires et système
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
+

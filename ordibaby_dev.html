@@ -1,0 +1,3376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Simulateur Ordi Baby - 26 Fiches</title>
+  <style>
+    * { box-sizing: border-box; touch-action: manipulation; }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #1a1a1a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: sans-serif;
+      user-select: none;
+    }
+
+    /* Gabarit exact : 21.5 cm x 13.5 cm */
+    #ecran-tablette {
+      width: 215mm;
+      height: 135mm;
+      background-color: #f7dc6f;
+      border: 2px solid #e74c3c;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6mm 10mm 5mm 10mm;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Barre d'édition en haut */
+    #barre-reglages {
+      position: absolute;
+      top: 2px;
+      left: 5px;
+      right: 34px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 3px 6px;
+      border-radius: 5px;
+      font-size: 10px;
+      z-index: 10;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    #barre-reglages.cache { display: none; }
+
+    select, .btn-mini {
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 3px;
+      border: 1px solid #bdc3c7;
+      cursor: pointer;
+    }
+    .btn-mini { background-color: #2980b9; color: white; border: none; font-weight: bold; }
+    .btn-danger { background-color: #c0392b; }
+    .btn-vert { background-color: #27ae60; }
+
+    /* Bouton discret engrenage */
+    #btn-engrenage {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(0,0,0,0.25);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      font-size: 12px;
+      cursor: pointer;
+      z-index: 20;
+    }
+
+    /* Zone sensible : 5 lignes x 10 colonnes */
+    #matrice {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      width: 100%;
+      height: 76%;
+      margin-top: 4mm;
+      align-self: center;
+      border: 1px dashed rgba(41, 128, 185, 0.4);
+      background-color: transparent;
+    }
+
+    /* Affichage totalement opaque de l'image hors mode édition */
+    #matrice.mode-jeu-opaque {
+      border: none !important;
+      background-color: #ffffff;
+    }
+
+    .case {
+      border: 1px dotted rgba(0, 0, 0, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8.5px;
+      color: #555;
+      text-align: center;
+      padding: 1px;
+      overflow: hidden;
+      line-height: 1.05;
+    }
+    .case:active { background-color: rgba(52, 152, 219, 0.4); }
+    .case.activee { background-color: rgba(46, 204, 113, 0.25); font-weight: bold; color: #1e8449; }
+    .case.case-rouge { background-color: rgba(231, 76, 60, 0.35) !important; font-weight: bold; color: #c0392b; }
+    .case.case-vide { background-color: rgba(149, 165, 166, 0.25) !important; color: #7f8c8d; font-style: italic; }
+
+    /* Suppression des bordures et fonds des cases hors mode édition */
+    #matrice.mode-jeu-opaque .case {
+      border: none !important;
+      background-color: transparent !important;
+      color: transparent !important;
+      text-shadow: none !important;
+    }
+    #matrice.mode-jeu-opaque .case:active {
+      background-color: rgba(255, 255, 255, 0.15) !important;
+    }
+    #matrice .case.lame-allumee {
+      background-color: rgba(255, 255, 255, 0.55) !important;
+      box-shadow: inset 0 0 12px rgba(255, 235, 59, 0.95), 0 0 10px rgba(255, 255, 255, 0.8) !important;
+      border-radius: 6px;
+      transition: background-color 0.08s ease;
+    }
+
+    /* Zone inférieure : les 9 boutons ronds */
+    #rangee-boutons {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 18%;
+      padding: 0 4mm;
+      gap: 4px;
+    }
+
+    .btn-rond {
+      width: 12.5mm;
+      height: 12.5mm;
+      border-radius: 50%;
+      border: 2px solid #2c3e50;
+      background-color: #e67e22;
+      color: white;
+      font-weight: bold;
+      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+      cursor: pointer;
+    }
+    .btn-rond:active { transform: scale(0.92); filter: brightness(0.85); }
+    .btn-violet { background-color: #8e44ad; font-size: 11px; }
+  </style>
+</head>
+<body>
+
+  <div id="ecran-tablette">
+    <button id="btn-engrenage" onclick="toggleEdition()" title="Mode Édition / Sélection Fiche">⚙️</button>
+
+    <div id="barre-reglages">
+      <select id="select-fiche" onchange="changerFiche(this.value)"></select>
+      <button class="btn-mini" onclick="renommerFiche()">✏️ Renommer</button>
+      
+      <label>Larg.<input type="range" id="slider-w" min="60" max="100" value="100" style="width:45px" oninput="ajusterGrille('w', this.value)"></label>
+      <label>Haut.<input type="range" id="slider-h" min="50" max="85" value="76" style="width:45px" oninput="ajusterGrille('h', this.value)"></label>
+      <label>Pos.Y<input type="range" id="slider-t" min="0" max="20" value="4" style="width:45px" oninput="ajusterGrille('t', this.value)"></label>
+
+      <button class="btn-mini btn-vert" onclick="exporterSauvegarde()" title="Télécharger toutes vos fiches">💾 Sauvegarder</button>
+      <button class="btn-mini" onclick="document.getElementById('import-file').click()" title="Charger un fichier de sauvegarde">📂 Charger</button>
+      <input type="file" id="import-file" style="display:none" onchange="importerSauvegarde(event)">
+      
+      <button class="btn-mini btn-danger" onclick="effacerFicheActuelle()">🗑️ Vider fiche</button>
+    </div>
+
+    <!-- Matrice 5 x 10 -->
+    <div id="matrice"></div>
+
+    <!-- 7 Boutons ronds du bas -->
+    <div id="rangee-boutons">
+      <div class="btn-rond btn-violet" id="btn-debut" onclick="actionBouton('debut')" title="Première fiche">|&lt;&lt;</div>
+      <div class="btn-rond btn-violet" id="btn-prec" onclick="actionBouton('prec')" title="Fiche précédente">&lt;-</div>
+      <div class="btn-rond" id="btn-jeu" onclick="actionBouton('jeu')">JEU</div>
+      <div class="btn-rond" id="btn-score" onclick="actionBouton('score')">SCORE</div>
+      <div class="btn-rond" id="btn-repete" onclick="actionBouton('repete')">RÉPÈTE</div>
+      <div class="btn-rond btn-violet" id="btn-suiv" onclick="actionBouton('suiv')" title="Fiche suivante">-&gt;</div>
+      <div class="btn-rond btn-violet" id="btn-fin" onclick="actionBouton('fin')" title="Dernière fiche">&gt;&gt;|</div>
+    </div>
+  </div>
+
+  <script>
+    const LIGNES = 5;
+    const COLONNES = 10;
+    const NB_FICHES = 26;
+
+    let modeEdition = false;
+    let allume = true;
+    let modeJeu = false;
+    let ficheIdentifiee = false;
+    let score = 0;
+    let totalQuestions = 0;
+    let questionActuelle = null;
+    let ficheCourante = 0;
+
+    /* Variables spécifiques au jeu de la Fiche 1 (Parcours des moitiés) */
+    let modeJeuFiche1 = false;
+    let cibleFiche1 = null;
+    let partieTermineeFiche1 = false;
+
+    /* Variables spécifiques au jeu des Fiches 3, 9, 12, 20 (Association binaire cases 40 / 49) */
+    let modeJeuFiche3 = false;
+    let indexCibleFiche3 = null;
+    let objetCibleFiche3 = null;
+    let imagesTraiteesFiche3 = [];
+
+    /* Moteur factorisé : Modèle en ligne 1 -> 4 éléments associés en lignes 2 à 5 (Fiches 4, 6, 14) */
+    const TABLE_ASSOCIATION_L1_4X = {
+      1: new Array(14, 27, 35, 48), // bill
+      2: new Array(18, 25, 31, 47), // nelson
+      3: new Array(15, 21, 37, 42), // tony
+      4: new Array(11, 26, 33, 49), // juliette
+      5: new Array(19, 22, 36, 43), // véronique
+      6: new Array(17, 23, 39, 44), // suzie
+      7: new Array(13, 28, 34, 41), // boris
+      8: new Array(16, 29, 32, 45), // amélie
+      9: new Array(12, 24, 38, 46)  // patrick
+    };
+
+    const TABLE_ASSOCIATION_F7_8 = {
+      1: new Array(18, 24, 32, 46), // Col 1 : Sur le dos / Bille 1
+      2: new Array(16, 23, 35, 41), // Col 2 : Sur le ventre / Bille 2
+      3: new Array(11, 27, 33, 45), // Col 3 : Sur le côté / Bille 3
+      4: new Array(13, 21, 38, 47), // Col 4 : Debout / Bille 4
+      5: new Array(17, 29, 34, 42), // Col 5 : Assis / Bille 5
+      6: new Array(19, 25, 31, 44), // Col 6 : À genoux / Bille 6
+      7: new Array(15, 22, 36, 48), // Col 7 : À 4 pattes / Bille 7
+      8: new Array(12, 26, 39, 49), // Col 8 : Accroupi / Bille 8
+      9: new Array(14, 28, 37, 43)  // Col 9 : En tailleur / Bille 9
+    };
+
+    const TABLE_ASSOCIATION_F2_11_22 = {
+      1: new Array(16, 22, 38, 44), // cercle
+      2: new Array(14, 27, 33, 49), // carré
+      3: new Array(19, 26, 34, 47), // triangle
+      4: new Array(17, 23, 35, 41), // rectangle
+      5: new Array(11, 25, 32, 48), // ovale
+      6: new Array(12, 28, 37, 43), // losange
+      7: new Array(18, 21, 39, 46), // parallélogramme
+      8: new Array(13, 29, 31, 45), // pentagone
+      9: new Array(15, 24, 36, 42)  // étoile
+    };
+
+   const CONFIG_FICHES_L1_4X = {
+      2: {
+        associations: TABLE_ASSOCIATION_F2_11_22,
+        consigne: 'Appuie sur une forme blanche de la première ligne puis sur chaque forme colorée correspondante.',
+        choixModele: function(nom) { return 'Tu as choisi ' + nom + '. Trouve les quatre formes colorées correspondantes.'; },
+        rappelModele: function(nom, restantes) { return 'Cherche encore ' + restantes + ' ' + nom + ' coloré.'; },
+        modeleTermine: function(nom) { return 'Tu as trouvé les quatre formes colorées. Choisis une autre forme blanche de la première ligne.'; },
+        erreurElement: function(nom) { return 'ce n\'est pas la bonne forme, essaie encore !'; },
+        erreurSansModele: 'Appuie d\'abord sur une forme blanche de la première ligne.'
+      },
+      11: {
+        associations: TABLE_ASSOCIATION_F2_11_22,
+        consigne: 'Appuie sur un commerce de la ligne du haut puis trouve les produits qu\'il vend.',
+        choixModele: function(nom) { return 'Tu as choisi ' + nom + '. Trouve les quatre produits qu\'elle vend.'; },
+        rappelModele: function(nom, restantes) { return 'Cherche encore ' + restantes + ' produit' + (restantes > 1 ? 's' : '') + ' vendu' + (restantes > 1 ? 's' : '') + ' par ' + nom + '.'; },
+        modeleTermine: function(nom) { return 'Tu as trouvé tous les produits vendus par une ' + nom + '. Choisis un autre commerce de la ligne du haut.'; },
+        erreurElement: function(nom) { return 'ce produit n\'est pas vendu par une ' + nom + ', essaie encore !'; },
+        erreurSansModele: 'Appuie d\'abord sur un commerce de la ligne du haut.'
+      },
+      22: {
+        associations: TABLE_ASSOCIATION_F2_11_22,
+        consigne: 'Appuie sur un animal de la ligne du haut puis trouve les parties de son corps.',
+        choixModele: function(nom) { return 'Tu as choisi ' + nom + '. Trouve les quatre parties de son corps.'; },
+        rappelModele: function(nom, restantes) { return 'Cherche encore ' + restantes + ' partie' + (restantes > 1 ? 's' : '') + ' du corps de ' + nom + '.'; },
+        modeleTermine: function(nom) { return 'Tu as trouvé toutes les parties du corps de ' + nom + '. Choisis un autre animal de la ligne du haut.'; },
+        erreurElement: function(nom) { return 'ce n\'est pas une partie du corps de ' + nom + ', essaie encore !'; },
+        erreurSansModele: 'Appuie d\'abord sur un animal de la ligne du haut.'
+      },
+      4: {
+        associations: TABLE_ASSOCIATION_L1_4X,
+        consigne: 'Choisis un personnage sur la première ligne puis sélectionne les éléments de son portrait dans les lignes en dessous.',
+        choixModele: function(nom) { return 'Tu as choisi ' + nom + '. Trouve les quatre éléments de son portrait : visage, bouche, coiffure et profil.'; },
+        rappelModele: function(nom, restantes) { return 'Cherche encore ' + restantes + ' éléments du portrait de ' + nom + '.'; },
+        modeleTermine: function(nom) { return 'Tu as complété tout le portrait de ' + nom + '. Choisis un autre personnage sur la première ligne.'; },
+        erreurElement: function(nom) { return 'ce n\'est pas le portrait de ' + nom + ', essaie encore !'; },
+        erreurSansModele: 'Choisis d\'abord un personnage sur la première ligne.'
+      },
+      6: {
+        associations: TABLE_ASSOCIATION_L1_4X,
+        consigne: 'Appuie sur un personnage de la première ligne puis sur chaque accessoire visible dans son image.',
+        choixModele: function(nom) { return 'Tu as choisi ' + nom + '. Trouve les quatre accessoires visibles dans son image.'; },
+        rappelModele: function(nom, restantes) { return 'Cherche encore ' + restantes + ' accessoires de ' + nom + '.'; },
+        modeleTermine: function(nom) { return 'Tu as trouvé tous les accessoires de ' + nom + '. Choisis un autre personnage sur la première ligne.'; },
+        erreurElement: function(nom) { return 'ce n\'est pas un accessoire de ' + nom + ', essaie encore !'; },
+        erreurSansModele: 'Appuie d\'abord sur un personnage de la première ligne.'
+      },
+      14: {
+        associations: TABLE_ASSOCIATION_L1_4X,
+        consigne: 'Appuie sur un produit de la première ligne puis sur chaque dessin qui lui est associé.',
+        choixModele: function(nom) { return 'Tu as choisi ' + nom + '. Trouve les quatre dessins qui lui sont associés.'; },
+        rappelModele: function(nom, restantes) { return 'Cherche encore ' + restantes + ' dessins associés à ' + nom + '.'; },
+        modeleTermine: function(nom) { return 'Tu as trouvé tous les dessins associés à ' + nom + '. Choisis un autre produit sur la première ligne.'; },
+        erreurElement: function(nom) { return 'ce dessin n\'est pas associé à ' + nom + ', essaie encore !'; },
+        erreurSansModele: 'Appuie d\'abord sur un produit de la première ligne.'
+      },
+      7: {
+        associations: TABLE_ASSOCIATION_F7_8,
+        consigne: 'Appuie sur un personnage de la première ligne, puis retrouve les 4 personnages qui ont exactement la même attitude en dessous.',
+        choixModele: function(nom) { return 'Tu as choisi la posture ' + nom + '. Retrouve les quatre personnages qui ont la même attitude.'; },
+        rappelModele: function(nom, restantes) { return 'Tu cherches la posture ' + nom + '. Il te reste encore ' + restantes + ' personnage' + (restantes > 1 ? 's' : '') + ' à trouver !'; },
+        modeleTermine: function(nom) { return 'Tu as trouvé les 4 personnages ' + nom + ' ! Choisis une autre posture en haut.'; },
+        erreurElement: function(nom) { return 'observe bien la position du corps pour ' + nom + ', et essaie encore !'; },
+        erreurSansModele: 'Appuie d\'abord sur un personnage de la première ligne.'
+      },
+      8: {
+        associations: TABLE_ASSOCIATION_F7_8,
+        consigne: 'Appuie sur une bille de la première ligne, puis retrouve les 4 billes qui ont les mêmes couleurs et motifs en dessous.',
+        choixModele: function(nom) { return 'Tu as choisi ' + nom + '. Retrouve les quatre billes qui ont les mêmes couleurs et motifs.'; },
+        rappelModele: function(nom, restantes) { return 'Tu as choisi ' + nom + '. Il te reste encore ' + restantes + ' bille' + (restantes > 1 ? 's' : '') + ' à retrouver !'; },
+        modeleTermine: function(nom) { return 'Tu as retrouvé les 4 billes de ' + nom + ' ! Choisis une autre bille en haut.'; },
+        erreurElement: function(nom) { return 'regarde bien les couleurs et les motifs de ' + nom + ', et essaie encore !'; },
+        erreurSansModele: 'Appuie d\'abord sur une bille de la première ligne.'
+      }
+    };
+
+    let modeJeuL1_4X = false;
+    let indexModeleL1_4X = null;
+    let nomModeleL1_4X = null;
+    let casesTrouveesL1_4X = [];
+    let modelesTerminesL1_4X = [];
+
+    /* Moteur factorisé Groupe C : 8 questions à gauche -> 14 réponses à droite (Fiches 10, 13, 23 - Case rouge en 8E / index 47) */
+    const TABLE_ASSOCIATION_GROUPE_C = {
+      1: 37,   // 2A -> 8D
+      4: 48,   // 5A -> 9E
+      15: 49,  // 6B -> 10E
+      20: 39,  // 1C -> 10D
+      23: 9,   // 4C -> 10A
+      35: 19,  // 6D -> 10B
+      40: 18,  // 1E -> 9B
+      42: 7    // 3E -> 8A
+    };
+
+    const ZONES_REPONSES_GROUPE_C = new Array(7, 8, 9, 17, 18, 19, 27, 28, 29, 37, 38, 39, 48, 49);
+
+    const CONFIG_FICHES_GROUPE_C = {
+      10: {
+        associations: TABLE_ASSOCIATION_GROUPE_C,
+        regle: 'Appuie sur le point d\'un morceau manquant au puzzle puis à droite sur le morceau correspondant.',
+        rappelAvantChoix: 'Appuie d\'abord sur le point d\'un morceau manquant au puzzle à gauche.',
+        choixQuestion: function(nom) { return nom + '. Cherche à droite le morceau correspondant.'; },
+        bravo: function(nomReponse) { return motBravo() + ' C\'est bien ' + nomReponse + '. Choisis un autre morceau manquant.'; },
+        erreur: function() { return motErreur() + ' ce n\'est pas le bon morceau, essaie encore !'; },
+        fin: function() { return motBravo() + ' Tu as reconstitué tout le puzzle !'; }
+      },
+      13: {
+        associations: TABLE_ASSOCIATION_GROUPE_C,
+        regle: 'Appuie sur un point d\'interrogation puis à droite sur l\'image qui manque à la série.',
+        rappelAvantChoix: 'Appuie d\'abord sur un point d\'interrogation dans une série à gauche.',
+        choixQuestion: function(nom) { return nom + '. Cherche à droite l\'image qui manque à la série.'; },
+        bravo: function(nomReponse) { return motBravo() + ' C\'est bien ' + nomReponse + '. Choisis un autre point d\'interrogation.'; },
+        erreur: function() { return motErreur() + ' ce n\'est pas l\'image qui manque à la série, essaie encore !'; },
+        fin: function() { return motBravo() + ' Tu as complété toutes les séries !'; }
+      },
+      23: {
+        associations: TABLE_ASSOCIATION_GROUPE_C,
+        regle: 'Appuie sur un point d\'interrogation puis à droite sur l\'image qui manque à la série.',
+        rappelAvantChoix: 'Appuie d\'abord sur un point d\'interrogation dans une série à gauche.',
+        choixQuestion: function(nom) { return nom + '. Cherche à droite l\'image qui manque à la série.'; },
+        bravo: function(nomReponse) { return motBravo() + ' C\'est bien ' + nomReponse + '. Choisis un autre point d\'interrogation.'; },
+        erreur: function() { return motErreur() + ' ce n\'est pas l\'image qui manque à la série, essaie encore !'; },
+        fin: function() { return motBravo() + ' Tu as complété toutes les séries !'; }
+      }
+    };
+
+    let modeJeuGroupeC = false;
+    let indexQuestionGroupeC = null;
+    let nomQuestionGroupeC = null;
+    let questionsTrouveesGroupeC = new Array();
+
+    /* Variables spécifiques au jeu de la Fiche 5 (Actions -> Objets associés) */
+    let modeJeuFiche5 = false;
+    let indexActionF5 = null;
+    let nomActionF5 = null;
+    let pairesF5Trouvees = [];
+
+    /* Variables et table spécifiques au jeu de la Fiche 15 (Mot entier -> 2 syllabes dans l'ordre) */
+    const SYLLABES_FICHE15 = {
+      1: new Array(34, 17),  // hibou -> hi + bou
+      8: new Array(24, 47),  // dauphin -> dau + phin
+      10: new Array(27, 43), // tapis -> ta + pis
+      11: new Array(5, 37),  // rôti -> rô + ti
+      18: new Array(25, 32), // cigare -> ci + gare
+      19: new Array(22, 44), // toupie -> tou + pie
+      20: new Array(2, 7),   // taureau -> tau + reau
+      21: new Array(33, 15), // îlot -> î + lot
+      28: new Array(42, 14), // chaton -> cha + ton
+      29: new Array(35, 23), // radeau -> ra + deau
+      30: new Array(45, 12), // pipeau -> pi + peau
+      38: new Array(26, 6),  // sirop -> si + rop
+      39: new Array(46, 13), // python -> py + thon
+      41: new Array(16, 3),  // loto -> lo + to
+      48: new Array(36, 4)   // râteau -> râ + teau
+    };
+
+    let modeJeuFiche15 = false;
+    let indexMotF15 = null;
+    let nomMotF15 = null;
+    let etapeSyllabeF15 = 0; // 0 = attend 1ère syllabe, 1 = attend 2ème syllabe
+    let motsF15Trouves = [];
+
+    /* Variables et table spécifiques au jeu de la Fiche 16 (Gros réveil -> 1 réveil rose + 1 réveil bleu) */
+    const REVEILS_FICHE16 = {
+      2: new Array(43, 29),  // 7.00 (sept heures) -> rose 43 + bleu 29
+      4: new Array(30, 46),  // 8.30 (huit heures trente) -> rose 30 + bleu 46
+      6: new Array(10, 47),  // 10.15 (dix heures quinze) -> rose 10 + bleu 47
+      8: new Array(20, 39),  // 12.00 (midi) -> rose 20 + bleu 39
+      22: new Array(40, 19), // 16.30 (seize heures trente) -> rose 40 + bleu 19
+      24: new Array(0, 48),  // 17.00 (dix sept heures) -> rose 0 + bleu 48
+      26: new Array(41, 9),  // 19.45 (dix neuf heures quarante cinq) -> rose 41 + bleu 9
+      28: new Array(42, 49)  // 21.00 (vingt et une heures) -> rose 42 + bleu 49
+    };
+
+    let modeJeuFiche16 = false;
+    let indexReveilF16 = null;
+    let nomReveilF16 = null;
+    let ciblesTrouveesF16 = new Array();
+    let reveilsF16Termines = new Array();
+
+    /* Variables et mécanique spécifiques au jeu de la Fiche 21 (Mémoire séquentielle croissante) */
+    let modeJeuFiche21 = false;
+    let suiteMemoireF21 = new Array();
+    let etapeSaisieF21 = 0;
+
+    function ajouterNouvelleImageFiche21(donneesActuelles, prefixeBravo) {
+      const clesDisponibles = obtenirClesJouables(donneesActuelles).map(function(k) {
+        return parseInt(k, 10);
+      }).filter(function(idx) {
+        return (idx % 2 === 0) && suiteMemoireF21.indexOf(idx) === -1;
+      });
+
+      if (clesDisponibles.length === 0) {
+        const totalMemorise = suiteMemoireF21.length;
+        modeJeu = false;
+        modeJeuFiche21 = false;
+        suiteMemoireF21 = new Array();
+        etapeSaisieF21 = 0;
+        mettreAJourBoutonJeu();
+        dessiner();
+        parler((prefixeBravo ? prefixeBravo + ' ' : '') + 'Félicitations ! Tu as mémorisé toutes les ' + totalMemorise + ' images à la suite !');
+        return;
+      }
+
+      const nouvelIndex = clesDisponibles[Math.floor(Math.random() * clesDisponibles.length)];
+      suiteMemoireF21.push(nouvelIndex);
+      etapeSaisieF21 = 0;
+      const nomImage = (donneesActuelles[nouvelIndex] || '').trim();
+
+      let consigne = '';
+      if (suiteMemoireF21.length === 1) {
+        consigne = 'Appuie sur ' + nomImage + '.';
+      } else if (suiteMemoireF21.length === 2) {
+        consigne = (prefixeBravo ? prefixeBravo + ' ' : '') + 'Appuie sur l\'image précédente puis sur ' + nomImage + '.';
+      } else {
+        consigne = (prefixeBravo ? prefixeBravo + ' ' : '') + 'Appuie dans l\'ordre sur les images précédentes puis sur ' + nomImage + '.';
+      }
+      parler(consigne);
+    }
+
+    /* Variables et mécanique spécifiques au jeu de la Fiche 24 (Chiffre imposé L1 -> confirmation L1 + 4 images) */
+    let modeJeuFiche24 = false;
+    let indexChiffreCibleF24 = null;
+    let nomChiffreCibleF24 = null;
+    let chiffreL1ValideF24 = false;
+    let ciblesTrouveesF24 = new Array();
+    let chiffresF24Termines = new Array();
+
+    function choisirChiffreFiche24(donneesActuelles, prefixeBravo) {
+      const clesL1 = Object.keys(TABLE_ASSOCIATION_L1_4X).map(function(k) {
+        return parseInt(k, 10);
+      }).filter(function(idx) {
+        return chiffresF24Termines.indexOf(idx) === -1 && donneesActuelles[idx] && !estCaseVide(donneesActuelles[idx]) && !estCaseRouge(donneesActuelles[idx]);
+      });
+
+      if (clesL1.length === 0) {
+        modeJeu = false;
+        modeJeuFiche24 = false;
+        indexChiffreCibleF24 = null;
+        nomChiffreCibleF24 = null;
+        chiffreL1ValideF24 = false;
+        ciblesTrouveesF24 = new Array();
+        chiffresF24Termines = new Array();
+        mettreAJourBoutonJeu();
+        dessiner();
+        parler((prefixeBravo ? prefixeBravo + ' ' : '') + 'Félicitations ! Tu as traité les neuf chiffres de cette fiche !');
+        return;
+      }
+
+      const nouvelIndex = clesL1[Math.floor(Math.random() * clesL1.length)];
+      indexChiffreCibleF24 = nouvelIndex;
+      nomChiffreCibleF24 = (donneesActuelles[nouvelIndex] || '').trim();
+      chiffreL1ValideF24 = false;
+      ciblesTrouveesF24 = new Array();
+
+      const consigne = (prefixeBravo ? prefixeBravo + ' ' : '') + 'Appuie sur le chiffre ' + nomChiffreCibleF24 + ' sur la première ligne puis sur les images en dessous qui correspondent.';
+      parler(consigne);
+    }
+
+    /* Variables et parcours alphabétique spécifiques au jeu de la Fiche 25 (A -> Z dans l'ordre) */
+    const PARCOURS_ALPHABET_F25 = new Array(
+      40, 41, 42, 18, 8, 46, 20, 2, 44, 14, 36, 38, 22,
+      0, 34, 16, 32, 10, 30, 4, 28, 6, 24, 12, 26, 48
+    );
+
+    let modeJeuFiche25 = false;
+    let etapeAlphabetF25 = 0;
+    let partieTermineeFiche25 = false;
+
+    function annoncerLettreFiche25(donneesActuelles, prefixeBravo) {
+      const indexCible = PARCOURS_ALPHABET_F25[etapeAlphabetF25];
+      const nomLettre = (donneesActuelles[indexCible] || '').trim();
+      const consigne = (prefixeBravo ? prefixeBravo + ' ' : '') + 'Appuie sur ' + nomLettre + '.';
+      parler(consigne);
+    }
+
+    /* Variables et table spécifiques au jeu de la Fiche 26 (Image -> 4 lettres dans l'ordre) */
+    const LETTRES_FICHE26 = {
+      0: new Array(3, 8, 1, 24),    // chat -> c, h, a, t
+      9: new Array(23, 3, 11, 5),   // scie -> s, c, i, e
+      10: new Array(15, 17, 24, 17), // moto -> m, o, t, o
+      19: new Array(24, 8, 17, 16), // thon -> t, h, o, n
+      20: new Array(23, 5, 1, 25),  // seau -> s, e, a, u
+      29: new Array(13, 11, 14, 17), // kilo -> k, i, l, o
+      30: new Array(18, 17, 16, 24), // pont -> p, o, n, t
+      31: new Array(14, 1, 11, 24), // lait -> l, a, i, t
+      38: new Array(4, 5, 25, 28),  // deux -> d, e, u, x
+      39: new Array(2, 1, 16, 3),   // banc -> b, a, n, c
+      41: new Array(3, 8, 17, 25),  // chou -> c, h, o, u
+      42: new Array(16, 25, 11, 24), // nuit -> n, u, i, t
+      43: new Array(26, 5, 1, 25),  // veau -> v, e, a, u
+      44: new Array(3, 11, 16, 21), // cinq -> c, i, n, q
+      45: new Array(18, 1, 11, 16), // pain -> p, a, i, n
+      46: new Array(22, 17, 25, 5), // roue -> r, o, u, e
+      47: new Array(15, 1, 11, 16), // main -> m, a, i, n
+      48: new Array(14, 11, 17, 16) // lion -> l, i, o, n
+    };
+
+    let modeJeuFiche26 = false;
+    let indexMotF26 = null;
+    let nomMotF26 = null;
+    let etapeLettreF26 = 0; // 0 à 3 pour les 4 lettres du mot
+    let motsF26Trouves = new Array();
+
+    /* Synthétiseur Xylophone Métallophone (Do5 -> Mi6) + Moteur Fiche 18 */
+    let audioCtxXylo = null;
+
+    const NOTES_XYLOPHONE_F18 = {
+      30: 523.25,  // DO 5
+      31: 587.33,  // RE 5
+      32: 659.25,  // Mi 5
+      33: 698.46,  // FA 5
+      34: 783.99,  // SOL 5
+      35: 880.00,  // LA 5
+      36: 987.77,  // SI 5
+      37: 1046.50, // DO 6
+      38: 1174.66, // RE 6
+      39: 1318.51  // MI 6
+    };
+
+    const CONFIG_MODES_F18 = {
+      facile: {
+        lames: new Array(30, 31, 32, 33, 34), // DO 5 à SOL 5
+        longueur: 3,
+        regle: 'Mode facile : écoute les trois notes entre Do et Sol, puis rejoue-les dans l\'ordre.'
+      },
+      difficile: {
+        lames: new Array(30, 31, 32, 33, 34, 35, 36, 37), // DO 5 à DO 6
+        longueur: 5,
+        regle: 'Mode difficile : écoute les cinq notes entre Do et Do, puis rejoue-les dans l\'ordre.'
+      },
+      simon: {
+        lames: new Array(34, 35, 36, 37), // SOL 5 à DO 6
+        longueur: 1,
+        regle: 'Mode Simon : écoute et répète la suite de notes entre Sol et Do qui s\'allonge à chaque tour.'
+      }
+    };
+
+    let modeJeuFiche18 = false;
+    let sousModeF18 = 'facile'; // 'facile', 'difficile' ou 'simon'
+    let sequenceF18 = new Array();
+    let etapeSaisieF18 = 0;
+    let lectureSequenceEnCoursF18 = false;
+    let timersSequenceF18 = new Array();
+
+    function viderTimersSequenceF18() {
+      for (let i = 0; i < timersSequenceF18.length; i++) {
+        clearTimeout(timersSequenceF18[i]);
+      }
+      timersSequenceF18 = new Array();
+      lectureSequenceEnCoursF18 = false;
+    }
+
+    const cacheWavXylophone = {};
+
+    function obtenirUrlWavXylophone(freq) {
+      const cle = String(freq);
+      if (cacheWavXylophone[cle]) return cacheWavXylophone[cle];
+
+      const sampleRate = 22050;
+      const dureeSec = 1.25;
+      const nbEchantillons = Math.floor(sampleRate * dureeSec);
+      const tailleDonnees = nbEchantillons * 2;
+      const buffer = new ArrayBuffer(44 + tailleDonnees);
+      const view = new DataView(buffer);
+
+      function ecrireChaine(offset, str) {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      }
+
+      // En-tête WAV PCM 16 bits mono standard
+      ecrireChaine(0, 'RIFF');
+      view.setUint32(4, 36 + tailleDonnees, true);
+      ecrireChaine(8, 'WAVE');
+      ecrireChaine(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      ecrireChaine(36, 'data');
+      view.setUint32(40, tailleDonnees, true);
+
+      const deuxPi = 2 * Math.PI;
+      for (let i = 0; i < nbEchantillons; i++) {
+        const t = i / sampleRate;
+        const attaque = (t < 0.005) ? (t / 0.005) : 1.0;
+        const fin = (t > 1.18) ? Math.max(0, (1.25 - t) / 0.07) : 1.0;
+
+        const s1 = 0.45 * Math.exp(-t / 0.24) * Math.sin(deuxPi * freq * t);
+        const s2 = 0.15 * Math.exp(-t / 0.12) * Math.sin(deuxPi * (freq * 4.0) * t);
+        const s3 = 0.20 * Math.exp(-t / 0.022) * Math.sin(deuxPi * (freq * 2.756) * t);
+        const s4 = 0.10 * Math.exp(-t / 0.007) * Math.sin(deuxPi * (freq * 7.2) * t);
+
+        let echantillon = attaque * fin * (s1 + s2 + s3 + s4);
+        if (echantillon > 0.98) echantillon = 0.98;
+        if (echantillon < -0.98) echantillon = -0.98;
+        view.setInt16(44 + i * 2, Math.round(echantillon * 32767), true);
+      }
+
+      const blob = new Blob([buffer], { type: 'audio/wav' });
+      const url = URL.createObjectURL(blob);
+      cacheWavXylophone[cle] = url;
+      return url;
+    }
+
+    function jouerNoteXylophone(freq) {
+      try {
+        const audio = new Audio(obtenirUrlWavXylophone(freq));
+        audio.play().catch(function() {});
+      } catch (e) {}
+    }
+
+    function allumerLameF18(idxLame) {
+      const cases = matriceEl ? matriceEl.children : null;
+      if (!cases || !cases[idxLame]) return;
+      const el = cases[idxLame];
+      el.classList.add('lame-allumee');
+      const tOff = setTimeout(function() {
+        el.classList.remove('lame-allumee');
+      }, 380);
+      timersSequenceF18.push(tOff);
+    }
+
+    function jouerSequenceF18(donneesActuelles) {
+      viderTimersSequenceF18();
+      if (sequenceF18.length === 0) return;
+      if (!audioCtxXylo) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtxXylo = new AudioContextClass();
+      }
+      if (audioCtxXylo.state === 'suspended') {
+        audioCtxXylo.resume().then(function() {
+          jouerSequenceF18(donneesActuelles);
+        });
+        return;
+      }
+      lectureSequenceEnCoursF18 = true;
+      const intervalleMs = 620;
+
+      for (let i = 0; i < sequenceF18.length; i++) {
+        const idxLame = sequenceF18[i];
+        const t = setTimeout(function() {
+          if (!modeJeu || !modeJeuFiche18) return;
+          jouerNoteXylophone(NOTES_XYLOPHONE_F18[idxLame]);
+          allumerLameF18(idxLame);
+          ecranLcd.textContent = '♪ Note ' + (i + 1) + ' / ' + sequenceF18.length;
+        }, i * intervalleMs);
+        timersSequenceF18.push(t);
+      }
+
+      const tFin = setTimeout(function() {
+        lectureSequenceEnCoursF18 = false;
+        if (modeJeu && modeJeuFiche18) {
+          ecranLcd.textContent = 'À toi de jouer (' + sequenceF18.length + ' note' + (sequenceF18.length > 1 ? 's' : '') + ')';
+        }
+      }, sequenceF18.length * intervalleMs);
+      timersSequenceF18.push(tFin);
+    }
+
+    function demarrerModeFiche18(modeChoisi, donneesActuelles, prefixeBravo) {
+      viderTimersSequenceF18();
+      const cfg = CONFIG_MODES_F18[modeChoisi] || CONFIG_MODES_F18.facile;
+      sousModeF18 = modeChoisi;
+      modeEdition = false;
+      modeJeu = true;
+      modeJeuFiche1 = false;
+      modeJeuFiche3 = false;
+      modeJeuL1_4X = false;
+      modeJeuGroupeC = false;
+      modeJeuFiche5 = false;
+      modeJeuFiche15 = false;
+      modeJeuFiche16 = false;
+      modeJeuFiche18 = true;
+      modeJeuFiche21 = false;
+      modeJeuFiche24 = false;
+      modeJeuFiche25 = false;
+      modeJeuFiche26 = false;
+      questionActuelle = null;
+
+      sequenceF18 = new Array();
+      etapeSaisieF18 = 0;
+      for (let i = 0; i < cfg.longueur; i++) {
+        const lameAlea = cfg.lames[Math.floor(Math.random() * cfg.lames.length)];
+        sequenceF18.push(lameAlea);
+      }
+
+      mettreAJourBoutonJeu();
+      dessiner();
+
+      const annonce = (prefixeBravo ? prefixeBravo + ' ' : '') + cfg.regle;
+      parler(annonce, function() {
+        if (modeJeu && modeJeuFiche18) {
+          jouerSequenceF18(donneesActuelles);
+        }
+      });
+    }
+
+    function nouvelleSequenceF18(donneesActuelles, prefixeBravo) {
+      viderTimersSequenceF18();
+      const cfg = CONFIG_MODES_F18[sousModeF18] || CONFIG_MODES_F18.facile;
+      etapeSaisieF18 = 0;
+
+      if (sousModeF18 === 'simon') {
+        const lameAlea = cfg.lames[Math.floor(Math.random() * cfg.lames.length)];
+        sequenceF18.push(lameAlea);
+      } else {
+        sequenceF18 = new Array();
+        for (let i = 0; i < cfg.longueur; i++) {
+          const lameAlea = cfg.lames[Math.floor(Math.random() * cfg.lames.length)];
+          sequenceF18.push(lameAlea);
+        }
+      }
+
+      if (modeJeu && modeJeuFiche18) {
+        jouerSequenceF18(donneesActuelles);
+      }
+    }
+
+    /* Partitions exactes & Moteur Fiche 17 (Comptines au xylophone) */
+    // Index des lames : 30=DO5, 31=RE5, 32=MI5, 33=FA5, 34=SOL5, 35=LA5, 36=SI5, 37=DO6, 38=RE6, 39=MI6
+    // Chaque note est [indexLame, dureeMs] (avec reprises "bis" et durées longues soulignées)
+    const COMPTINES_FICHE17 = {
+      au_clair: {
+        titre: 'Au clair de la lune',
+        notes: new Array(
+          // Ligne 1 (bis -> jouée 2 fois) : Do6 Do6 Do6 Ré6 Mi6 Ré6 Do6 Mi6 Ré6 Ré6 Do6
+          new Array(37, 380), new Array(37, 380), new Array(37, 380), new Array(38, 380),
+          new Array(39, 720), new Array(38, 720),
+          new Array(37, 380), new Array(39, 380), new Array(38, 380), new Array(38, 380), new Array(37, 950),
+          new Array(37, 380), new Array(37, 380), new Array(37, 380), new Array(38, 380),
+          new Array(39, 720), new Array(38, 720),
+          new Array(37, 380), new Array(39, 380), new Array(38, 380), new Array(38, 380), new Array(37, 950),
+          // Ligne 2 : Ré6 Ré6 Ré6 Ré6 La5 La5 Ré6 Do6 Si5 La5 Sol5
+          new Array(38, 380), new Array(38, 380), new Array(38, 380), new Array(38, 380),
+          new Array(35, 720), new Array(35, 720),
+          new Array(38, 380), new Array(37, 380), new Array(36, 380), new Array(35, 380), new Array(34, 950),
+          // Ligne 3 : Do6 Do6 Do6 Ré6 Mi6 Ré6 Do6 Mi6 Ré6 Ré6 Do6
+          new Array(37, 380), new Array(37, 380), new Array(37, 380), new Array(38, 380),
+          new Array(39, 720), new Array(38, 720),
+          new Array(37, 380), new Array(39, 380), new Array(38, 380), new Array(38, 380), new Array(37, 1050)
+        )
+      },
+      frere_jacques: {
+        titre: 'Frère Jacques',
+        notes: new Array(
+          // Ligne 1 (bis) : Sol5 La5 Si5 Sol5 (x2)
+          new Array(34, 420), new Array(35, 420), new Array(36, 420), new Array(34, 520),
+          new Array(34, 420), new Array(35, 420), new Array(36, 420), new Array(34, 520),
+          // Ligne 2 (bis) : Si5 Do6 Ré6 (x2)
+          new Array(36, 420), new Array(37, 420), new Array(38, 820),
+          new Array(36, 420), new Array(37, 420), new Array(38, 820),
+          // Ligne 3 (bis) : Ré6 Mi6 Ré6 Do6 Si5 Sol5 (x2)
+          new Array(38, 240), new Array(39, 240), new Array(38, 240), new Array(37, 240), new Array(36, 420), new Array(34, 520),
+          new Array(38, 240), new Array(39, 240), new Array(38, 240), new Array(37, 240), new Array(36, 420), new Array(34, 520),
+          // Ligne 4 (bis) : Sol5 Ré5 Sol5 (x2)
+          new Array(34, 420), new Array(31, 420), new Array(34, 820),
+          new Array(34, 420), new Array(31, 420), new Array(34, 950)
+        )
+      },
+      meunier: {
+        titre: 'Meunier tu dors',
+        notes: new Array(
+          // Groupe 1 (2) : Do5 Fa5
+          new Array(30, 420), new Array(33, 840),
+          // Groupe 2 (2) : La5 Fa5
+          new Array(35, 420), new Array(33, 840),
+          // Groupe 3 (3) : Sol5 Sol5 Sol5
+          new Array(34, 420), new Array(34, 420), new Array(34, 840),
+          // Groupe 4 (3) : Sol5 Sol5 Sol5
+          new Array(34, 420), new Array(34, 420), new Array(34, 840),
+          // Groupe 5 (3) : Fa5 Sol5 La5
+          new Array(33, 420), new Array(34, 420), new Array(35, 840),
+          // Groupe 6 (1) : Fa5
+          new Array(33, 840),
+          // Groupe 7 (2) : Do5 Fa5
+          new Array(30, 420), new Array(33, 840),
+          // Groupe 8 (2) : La5 Fa5
+          new Array(35, 420), new Array(33, 840),
+          // Groupe 9 (3) : Sol5 Sol5 Sol5
+          new Array(34, 420), new Array(34, 420), new Array(34, 840),
+          // Groupe 10 (3) : Sol5 Sol5 Sol5
+          new Array(34, 420), new Array(34, 420), new Array(34, 840),
+          // Groupe 11 (3) : La5 Sol5 Fa5
+          new Array(35, 420), new Array(34, 420), new Array(33, 1100)
+        )
+      }
+    };
+
+    let modeJeuFiche17 = false;
+    let comptineActiveF17 = null; // 'au_clair', 'frere_jacques' ou 'meunier'
+    let etapeNoteF17 = 0;
+    let timersF17 = new Array();
+
+    function viderTimersF17() {
+      for (let i = 0; i < timersF17.length; i++) {
+        clearTimeout(timersF17[i]);
+      }
+      timersF17 = new Array();
+      const cases = matriceEl ? matriceEl.children : null;
+      if (cases) {
+        for (let j = 30; j <= 39; j++) {
+          if (cases[j]) cases[j].classList.remove('lame-allumee');
+        }
+      }
+    }
+
+    function detecterComptineF17(index) {
+      if ((index >= 0 && index <= 3) || (index >= 10 && index <= 13)) return 'au_clair';
+      if ((index >= 4 && index <= 6) || (index >= 14 && index <= 16)) return 'frere_jacques';
+      if ((index >= 7 && index <= 9) || (index >= 17 && index <= 19)) return 'meunier';
+      return null;
+    }
+
+    function allumerLameGuideeF17(idxLame, persistante) {
+      const cases = matriceEl ? matriceEl.children : null;
+      if (!cases) return;
+      for (let j = 30; j <= 39; j++) {
+        if (cases[j]) cases[j].classList.remove('lame-allumee');
+      }
+      if (cases[idxLame]) {
+        cases[idxLame].classList.add('lame-allumee');
+        if (!persistante) {
+          const tOff = setTimeout(function() {
+            if (cases[idxLame]) cases[idxLame].classList.remove('lame-allumee');
+          }, 300);
+          timersF17.push(tOff);
+        }
+      }
+    }
+
+    function jouerDemoComptineF17(cleComptine) {
+      viderTimersF17();
+      const comptine = COMPTINES_FICHE17[cleComptine];
+      if (!comptine) return;
+
+      if (!audioCtxXylo) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtxXylo = new AudioContextClass();
+      }
+      if (audioCtxXylo.state === 'suspended') {
+        audioCtxXylo.resume().then(function() {
+          jouerDemoComptineF17(cleComptine);
+        });
+        return;
+      }
+
+      let cumulMs = 0;
+      for (let i = 0; i < comptine.notes.length; i++) {
+        const idxLame = comptine.notes[i][0];
+        const dureeMs = comptine.notes[i][1];
+        const t = setTimeout(function() {
+          if (ficheCourante !== 17 || modeJeu) return;
+          jouerNoteXylophone(NOTES_XYLOPHONE_F18[idxLame]);
+          allumerLameGuideeF17(idxLame, false);
+          ecranLcd.textContent = comptine.titre + ' (' + (i + 1) + '/' + comptine.notes.length + ')';
+        }, cumulMs);
+        timersF17.push(t);
+        cumulMs += dureeMs;
+      }
+
+      const tFin = setTimeout(function() {
+        if (ficheCourante === 17 && !modeJeu) {
+          ecranLcd.textContent = comptine.titre;
+        }
+      }, cumulMs + 200);
+      timersF17.push(tFin);
+    }
+
+    function selectionnerComptineJeuF17(cleComptine, donneesActuelles) {
+      viderTimersF17();
+      const comptine = COMPTINES_FICHE17[cleComptine];
+      if (!comptine) return;
+
+      comptineActiveF17 = cleComptine;
+      etapeNoteF17 = 0;
+      const premiereLame = comptine.notes[0][0];
+      const nomPremiereNote = donneesActuelles[premiereLame] || '';
+
+      parler('Joue ' + comptine.titre + ' ! Appuie sur la lame allumée.', function() {
+        if (modeJeu && modeJeuFiche17 && comptineActiveF17 === cleComptine) {
+          allumerLameGuideeF17(premiereLame, true);
+          ecranLcd.textContent = comptine.titre + ' : ' + nomPremiereNote + ' (1/' + comptine.notes.length + ')';
+        }
+      });
+    }
+
+    /* Table de correspondance Fiche 5 : index Action (colonnes impaires) -> index Objet (colonnes paires) */
+    const PAIRES_FICHE5 = {
+      0: 29,  // 1A -> 10C
+      10: 35, // 1B -> 6D
+      20: 13, // 1C -> 4B
+      30: 9,  // 1D -> 10A
+      2: 37,  // 3A -> 8D
+      12: 47, // 3B -> 8E
+      22: 7,  // 3C -> 8A
+      32: 23, // 3D -> 4C
+      4: 43,  // 5A -> 4E
+      14: 21, // 5B -> 2C
+      24: 17, // 5C -> 8B
+      34: 5,  // 5D -> 6A
+      44: 15, // 5E -> 6B
+      6: 39,  // 7A -> 10D
+      16: 31, // 7B -> 2D
+      26: 19, // 7C -> 10B
+      36: 3,  // 7D -> 4A
+      46: 27, // 7E -> 8C
+      8: 11,  // 9A -> 2B
+      18: 33, // 9B -> 4D
+      28: 1,  // 9C -> 2A
+      38: 25, // 9D -> 6C
+      48: 45  // 9E -> 6E
+    };
+
+    const CONFIG_FICHES_BINAIRE = {
+      3: {
+        regle: 'Touche une image, puis montre-moi La Fille si on dit La, ou Le Garçon si on dit Le.',
+        rappelAvantChoix: 'Touche d\'abord une image sur la fiche, et ensuite appuie sur La Fille ou Le Garçon !',
+        boutonsReponse: 'La Fille ou Le Garçon',
+        bravo: (mot) => motBravo() + ' C\'est ça pour ' + mot + ' ! Choisis une autre image.',
+        erreur: (mot) => motErreur() + ' Dit-on Le ' + mot + ' ou La ' + mot + ' ?',
+        rappelSurCaseVide: false
+      },
+      9: {
+        regle: 'Appuie sur le point bleu d\'une image, puis dis-moi si c\'est possible avec Vrai, ou impossible avec Faux.',
+        rappelAvantChoix: 'Touche d\'abord le point bleu d\'une image, puis appuie sur Vrai ou Faux !',
+        boutonsReponse: 'Vrai ou Faux',
+        bravo: (mot) => motBravo() + ' Tu as bien observé ' + mot + ' ! À la suivante !',
+        erreur: () => motErreur() + ' Regarde bien l\'image, est-ce que ça peut vraiment arriver ?',
+        rappelSurCaseVide: true
+      },
+      12: {
+        regle: 'Appuie sur le point noir d\'une image, puis touche le personnage Rouge si c\'est dangereux, ou le Vert si c\'est sans danger.',
+        rappelAvantChoix: 'Commence par appuyer sur le point noir d\'une image, puis choisis le personnage Rouge ou Vert !',
+        boutonsReponse: 'le personnage Rouge ou Vert',
+        bravo: (mot) => motBravo() + ' Choisis une autre image.',
+        erreur: () => motErreur() + ' Réfléchis bien : peut-on se faire mal ou pas.',
+        rappelSurCaseVide: true
+      },
+      20: {
+        regle: 'Observe bien la fiche 19 puis reviens ici. Touche une image, puis appuie sur Vrai si tu l\'avais déjà vue, ou Faux sinon.',
+        rappelAvantChoix: 'Touche d\'abord une image, puis dis-moi Vrai ou Faux selon tes souvenirs !',
+        boutonsReponse: 'Vrai ou Faux',
+        bravo: (mot) => motBravo() + ' pour ' + mot + ' ! Continue avec une autre image.',
+        erreur: () => motErreur() + ' souviens-toi de la fiche 19 et essaie encore !',
+        rappelSurCaseVide: false
+      }
+    };
+
+    const TABLE_ASSOCIATION_F3 = {
+      0: 49,  1: 40,  2: 49,  3: 40,  4: 49,  5: 40,  6: 49,  7: 40,  8: 40,  9: 40,
+      10: 49, 11: 40, 12: 49, 13: 40, 14: 49, 15: 40, 16: 49, 17: 40, 18: 49, 19: 40,
+      20: 40, 21: 49, 22: 40, 23: 40, 24: 40, 25: 49, 26: 40, 27: 49, 28: 40, 29: 49,
+      30: 40, 31: 49, 32: 40, 33: 49, 34: 40, 35: 49, 36: 40, 37: 49, 38: 49, 39: 49,
+      41: 40, 42: 40, 43: 49, 44: 40, 46: 49, 47: 49, 48: 49
+    };
+
+    const MOTS_BRAVO = [
+      'Bravo !', 'Super !', 'Génial !', 'Excellent !', 'Cool !',
+      'Parfait !', 'Bien joué !', 'Formidable !', 'Chouette !', 'Très bien !'
+    ];
+
+    const MOTS_ERREUR = [
+      'Non,', 'Dommage,', 'Mince,', 'Zut,', 'Oups,', 'Raté,', 'Pas tout à fait,'
+    ];
+
+    function motBravo() {
+      return MOTS_BRAVO[Math.floor(Math.random() * MOTS_BRAVO.length)];
+    }
+
+    function motErreur() {
+      return MOTS_ERREUR[Math.floor(Math.random() * MOTS_ERREUR.length)];
+    }
+
+    let voixDisponible = false;
+    let timerApresParole = null;
+
+    /* Détection fiable de la synthèse vocale */
+    function verifierVoix() {
+      if (!('speechSynthesis' in window)) {
+        voixDisponible = false;
+        return;
+      }
+      const voix = window.speechSynthesis.getVoices();
+      if (voix && voix.length > 0) {
+        voixDisponible = true;
+      }
+    }
+    if ('speechSynthesis' in window) {
+      verifierVoix();
+      window.speechSynthesis.onvoiceschanged = verifierVoix;
+    }
+
+    let bibliotheque = {
+      noms: {},
+      donnees: {},
+      calibrage: { w: 100, h: 72, t: 4 }
+    };
+
+    try {
+      const sauve = localStorage.getItem('ordibaby_biblio_26');
+      if (sauve) {
+        bibliotheque = JSON.parse(sauve);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
+    if (!bibliotheque.noms) bibliotheque.noms = {};
+    if (!bibliotheque.donnees) bibliotheque.donnees = {};
+    if (!bibliotheque.calibrage) bibliotheque.calibrage = { w: 100, h: 72, t: 4 };
+
+    const matriceEl = document.getElementById('matrice');
+
+    const ecranLcd = document.createElement('div');
+    ecranLcd.style.cssText = 'background:#2c3e50;color:#2ecc71;font-family:monospace;font-size:12px;padding:3px 10px;border-radius:4px;text-align:center;margin:2px auto;min-height:20px;width:85%;';
+    ecranLcd.textContent = 'Prêt - Touche une image ou appuie sur JEU';
+    document.getElementById('ecran-tablette').insertBefore(ecranLcd, document.getElementById('rangee-boutons'));
+
+    /* Helpers d'identification des types de cases */
+    function normaliserTexte(txt) {
+      return (txt || '').toString().trim().toLowerCase();
+    }
+
+    function estCaseRouge(val) {
+      return normaliserTexte(val) === 'case rouge';
+    }
+
+    function estCaseVide(val) {
+      return normaliserTexte(val) === 'case vide';
+    }
+
+    function obtenirClesJouables(donnees) {
+      return Object.keys(donnees).filter(function(k) {
+        const val = donnees[k];
+        return val && !estCaseRouge(val) && !estCaseVide(val);
+      });
+    }
+
+    function bip(freq, duree) {
+      /* Désactive le bip si la synthèse vocale fonctionne */
+      if (voixDisponible) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.1;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(function() { osc.stop(); ctx.close(); }, duree);
+      } catch (e) {}
+    }
+
+    function appliquerCalibrage() {
+      const cal = bibliotheque.calibrage;
+      matriceEl.style.width = cal.w + '%';
+      matriceEl.style.height = cal.h + '%';
+      matriceEl.style.marginTop = cal.t + 'mm';
+      const sw = document.getElementById('slider-w');
+      const sh = document.getElementById('slider-h');
+      const st = document.getElementById('slider-t');
+      if (sw) sw.value = cal.w;
+      if (sh) sh.value = cal.h;
+      if (st) st.value = cal.t;
+    }
+
+    function initialiserSelecteur() {
+      let sel = document.getElementById('select-fiche') || document.querySelector('#barre-reglages select');
+      if (!sel) {
+        sel = document.createElement('select');
+        sel.id = 'select-fiche';
+        sel.onchange = function() { changerFiche(this.value); };
+        const barre = document.getElementById('barre-reglages');
+        if (barre) barre.insertBefore(sel, barre.firstChild);
+      }
+      sel.style.cssText = 'color:#000;background:#fff;font-size:11px;padding:2px 4px;min-width:130px;display:inline-block;';
+      sel.innerHTML = '';
+      for (let i = 1; i <= NB_FICHES; i++) {
+        const opt = document.createElement('option');
+        opt.value = i;
+        const casesFiche = bibliotheque.donnees[i] || {};
+        const nbCases = obtenirClesJouables(casesFiche).length;
+        const nom = bibliotheque.noms[i] ? bibliotheque.noms[i] : 'Fiche ' + i;
+        opt.textContent = nom + ' (' + nbCases + ' cases)';
+        if (i === ficheCourante) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function sauvegarderLocal() {
+      localStorage.setItem('ordibaby_biblio_26', JSON.stringify(bibliotheque));
+      initialiserSelecteur();
+    }
+
+    function mettreAJourBoutonJeu() {
+      const btnJeu = document.getElementById('btn-jeu');
+      if (!btnJeu) return;
+      if (modeJeu) {
+        btnJeu.textContent = 'STOP';
+        btnJeu.style.backgroundColor = '#c0392b';
+      } else {
+        btnJeu.textContent = 'JEU';
+        btnJeu.style.backgroundColor = '#e67e22';
+      }
+    }
+
+    function changerFiche(num) {
+      const nouvelleFiche = parseInt(num, 10);
+      const estTransitionMemoire19_20 = (ficheCourante === 20 && nouvelleFiche === 19) || (ficheCourante === 19 && nouvelleFiche === 20);
+      ficheCourante = nouvelleFiche;
+
+      if (!estTransitionMemoire19_20) {
+        modeJeu = false;
+        modeJeuFiche1 = false;
+        cibleFiche1 = null;
+        partieTermineeFiche1 = false;
+        modeJeuFiche3 = false;
+        indexCibleFiche3 = null;
+        objetCibleFiche3 = null;
+        imagesTraiteesFiche3 = [];
+        modeJeuL1_4X = false;
+        indexModeleL1_4X = null;
+        nomModeleL1_4X = null;
+        casesTrouveesL1_4X = [];
+        modelesTerminesL1_4X = [];
+        modeJeuGroupeC = false;
+        indexQuestionGroupeC = null;
+        nomQuestionGroupeC = null;
+        questionsTrouveesGroupeC = new Array();
+        modeJeuFiche5 = false;
+        indexActionF5 = null;
+        nomActionF5 = null;
+        pairesF5Trouvees = [];
+        modeJeuFiche15 = false;
+        indexMotF15 = null;
+        nomMotF15 = null;
+        etapeSyllabeF15 = 0;
+        motsF15Trouves = [];
+        modeJeuFiche16 = false;
+        viderTimersF17();
+        modeJeuFiche17 = false;
+        comptineActiveF17 = null;
+        etapeNoteF17 = 0;
+        indexReveilF16 = null;
+        nomReveilF16 = null;
+        ciblesTrouveesF16 = new Array();
+        reveilsF16Termines = new Array();
+        viderTimersSequenceF18();
+        modeJeuFiche18 = false;
+        sousModeF18 = 'facile';
+        sequenceF18 = new Array();
+        etapeSaisieF18 = 0;
+        modeJeuFiche21 = false;
+        suiteMemoireF21 = new Array();
+        etapeSaisieF21 = 0;
+        modeJeuFiche24 = false;
+        indexChiffreCibleF24 = null;
+        nomChiffreCibleF24 = null;
+        chiffreL1ValideF24 = false;
+        ciblesTrouveesF24 = new Array();
+        chiffresF24Termines = new Array();
+        modeJeuFiche25 = false;
+        etapeAlphabetF25 = 0;
+        partieTermineeFiche25 = false;
+        modeJeuFiche26 = false;
+        indexMotF26 = null;
+        nomMotF26 = null;
+        etapeLettreF26 = 0;
+        motsF26Trouves = new Array();
+        ficheIdentifiee = false;
+        questionActuelle = null;
+      }
+
+      const sel = document.getElementById('select-fiche');
+      if (sel) sel.value = ficheCourante;
+      mettreAJourBoutonJeu();
+      dessiner();
+      const nom = ficheCourante === 0
+        ? (bibliotheque.noms[0] || 'Table des jeux')
+        : (bibliotheque.noms[ficheCourante] || ('Fiche ' + ficheCourante));
+      ecranLcd.textContent = nom;
+    }
+
+    function renommerFiche() {
+      const actuel = bibliotheque.noms[ficheCourante] || ('Fiche ' + ficheCourante);
+      const nouveau = prompt('Nom de la fiche n°' + ficheCourante + ' :', actuel);
+      if (nouveau && nouveau.trim() !== '') {
+        bibliotheque.noms[ficheCourante] = nouveau.trim();
+        sauvegarderLocal();
+      }
+    }
+
+    function parler(texte, apresParole) {
+      ecranLcd.textContent = texte;
+      if (timerApresParole) {
+        clearTimeout(timerApresParole);
+        timerApresParole = null;
+      }
+      if (!allume) return;
+
+      const executerSuite = function() {
+        if (typeof apresParole === 'function') {
+          timerApresParole = setTimeout(apresParole, 600);
+        }
+      };
+
+      if ('speechSynthesis' in window) {
+        verifierVoix();
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+        const u = new SpeechSynthesisUtterance(texte + ' .');
+        u.lang = 'fr-FR';
+        u.rate = 0.92;
+        let termine = false;
+
+        const finaliser = function() {
+          if (termine) return;
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            timerApresParole = setTimeout(finaliser, 250);
+            return;
+          }
+          termine = true;
+          executerSuite();
+        };
+
+        u.onstart = function() {
+          voixDisponible = true;
+        };
+        u.onend = finaliser;
+        u.onerror = function() {
+          voixDisponible = false;
+          finaliser();
+        };
+
+        window.speechSynthesis.speak(u);
+
+        const dureeEstimee = Math.max(2500, texte.length * 115);
+        timerApresParole = setTimeout(finaliser, dureeEstimee);
+      } else {
+        timerApresParole = setTimeout(executerSuite, 1800);
+      }
+    }
+
+    function dessiner() {
+      if (typeof mettreAJourBadgeFiche === 'function') mettreAJourBadgeFiche();
+      matriceEl.innerHTML = '';
+      const donneesActuelles = bibliotheque.donnees[ficheCourante] || {};
+      document.getElementById('barre-reglages').className = modeEdition ? '' : 'cache';
+
+      if (modeEdition) {
+        matriceEl.classList.remove('mode-jeu-opaque');
+        matriceEl.style.opacity = '1';
+      } else {
+        matriceEl.classList.add('mode-jeu-opaque');
+        matriceEl.style.opacity = '1';
+      }
+
+      for (let i = 0; i < LIGNES * COLONNES; i++) {
+        const c = document.createElement('div');
+        const val = donneesActuelles[i];
+        let classes = 'case';
+        if (val) {
+          if (estCaseRouge(val)) classes += ' case-rouge';
+          else if (estCaseVide(val)) classes += ' case-vide';
+          else classes += ' activee';
+        }
+        c.className = classes;
+        if (modeEdition) {
+          c.textContent = val ? val : ((Math.floor(i / 10) + 1) + '-' + ((i % 10) + 1));
+        }
+        c.onclick = function() { clicCase(i); };
+        matriceEl.appendChild(c);
+      }
+    }
+
+    function toggleEdition() {
+      modeEdition = !modeEdition;
+      dessiner();
+    }
+
+    function ajusterGrille(prop, val) {
+      bibliotheque.calibrage[prop] = parseInt(val);
+      appliquerCalibrage();
+      sauvegarderLocal();
+    }
+
+    function clicCase(index) {
+      if (!bibliotheque.donnees[ficheCourante]) {
+        bibliotheque.donnees[ficheCourante] = {};
+      }
+      const donneesActuelles = bibliotheque.donnees[ficheCourante];
+
+      if (modeEdition) {
+        const labelCase = 'Fiche ' + ficheCourante + ' - Case L' + (Math.floor(index / 10) + 1) + '-C' + ((index % 10) + 1) + ' :\n(Astuce : saisir "case rouge" ou "case vide")';
+        const val = prompt(labelCase, donneesActuelles[index] || '');
+        if (val !== null) {
+          if (val.trim() === '') delete donneesActuelles[index];
+          else donneesActuelles[index] = val.trim();
+          sauvegarderLocal();
+          dessiner();
+        }
+        return;
+      }
+
+      if (!allume) return;
+
+      if (ficheCourante === 0) {
+        const contenuPage0 = donneesActuelles[index];
+        const matchFiche = normaliserTexte(contenuPage0).match(/^fiche\s*0*([1-9]|[12][0-9])$/);
+        if (matchFiche) {
+          const numCible = parseInt(matchFiche[1], 10);
+          if (numCible >= 1 && numCible <= NB_FICHES) {
+            bip(660, 110);
+            window.changerFiche(numCible);
+            const nomCible = bibliotheque.noms[numCible] || ('Fiche ' + numCible);
+            parler(nomCible);
+            return;
+          }
+        }
+        bip(520, 100);
+        parler('Utilise les flèches violettes ou appuie sur un raccourci de fiche pour te rendre sur la fiche de ton choix.');
+        return;
+      }
+
+      const contenuCase = donneesActuelles[index];
+
+      // 1. Gestion des cases vides (rappel de règle en mode jeu pour fiches 9, 12 et Groupe C, ignorées sinon)
+      if (estCaseVide(contenuCase)) {
+        const cfgBinaireVide = CONFIG_FICHES_BINAIRE[ficheCourante];
+        const cfgGroupeCVide = CONFIG_FICHES_GROUPE_C[ficheCourante];
+        if (modeJeu && modeJeuFiche3 && cfgBinaireVide && cfgBinaireVide.rappelSurCaseVide) {
+          bip(330, 100);
+          parler(cfgBinaireVide.regle);
+        } else if (modeJeu && modeJeuGroupeC && cfgGroupeCVide) {
+          bip(330, 100);
+          parler(cfgGroupeCVide.regle);
+        }
+        return;
+      }
+
+      // 2. Gestion de la "case rouge"
+      if (estCaseRouge(contenuCase)) {
+        ficheIdentifiee = true;
+        bip(780, 140);
+        if (ficheCourante === 1) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = true;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuFiche5 = false;
+          cibleFiche1 = null;
+          partieTermineeFiche1 = false;
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler('Appuie sur la case départ.');
+        } else if (CONFIG_FICHES_BINAIRE[ficheCourante]) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = true;
+          modeJeuL1_4X = false;
+          modeJeuFiche5 = false;
+          indexCibleFiche3 = null;
+          objetCibleFiche3 = null;
+          imagesTraiteesFiche3 = [];
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler(CONFIG_FICHES_BINAIRE[ficheCourante].regle);
+        } else if (CONFIG_FICHES_L1_4X[ficheCourante]) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = true;
+          modeJeuFiche5 = false;
+          indexModeleL1_4X = null;
+          nomModeleL1_4X = null;
+          casesTrouveesL1_4X = [];
+          modelesTerminesL1_4X = [];
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler(CONFIG_FICHES_L1_4X[ficheCourante].consigne);
+        } else if (ficheCourante === 5) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuFiche5 = true;
+          actionCibleIndexFiche5 = null;
+          actionCibleNomFiche5 = null;
+          pairesF5Trouvees = [];
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler('Appuie sur une image indiquant une action puis sur l\'objet qui s\'y rapporte.');
+        } else if (CONFIG_FICHES_GROUPE_C[ficheCourante]) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = true;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          indexQuestionGroupeC = null;
+          nomQuestionGroupeC = null;
+          questionsTrouveesGroupeC = new Array();
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler(CONFIG_FICHES_GROUPE_C[ficheCourante].regle);
+        } else if (ficheCourante === 15) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = true;
+          modeJeuFiche16 = false;
+          indexMotF15 = null;
+          nomMotF15 = null;
+          etapeSyllabeF15 = 0;
+          motsF15Trouves = [];
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler('Appuie sur une image entière puis dans l\'ordre sur chaque syllabe qui compose le mot.');
+        } else if (ficheCourante === 16) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = true;
+          modeJeuFiche21 = false;
+          indexReveilF16 = null;
+          nomReveilF16 = null;
+          ciblesTrouveesF16 = new Array();
+          reveilsF16Termines = new Array();
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler('Appuie sur un point noir près d\'un gros réveil puis sur les cases roses et bleues qui indiquent la même heure.');
+        } else if (ficheCourante === 17) {
+          viderTimersF17();
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche17 = true;
+          modeJeuFiche18 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = false;
+          modeJeuFiche25 = false;
+          modeJeuFiche26 = false;
+          comptineActiveF17 = null;
+          etapeNoteF17 = 0;
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler('Choisis une comptine en appuyant sur son titre : Au clair de la lune, Frère Jacques ou Meunier tu dors.');
+        } else if (ficheCourante === 18) {
+          score = 0;
+          totalQuestions = 0;
+          demarrerModeFiche18('facile', donneesActuelles, '');
+        } else if (ficheCourante === 21) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = true;
+          modeJeuFiche24 = false;
+          suiteMemoireF21 = new Array();
+          etapeSaisieF21 = 0;
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          ajouterNouvelleImageFiche21(donneesActuelles, '');
+        } else if (ficheCourante === 24) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = true;
+          modeJeuFiche25 = false;
+          indexChiffreCibleF24 = null;
+          nomChiffreCibleF24 = null;
+          chiffreL1ValideF24 = false;
+          ciblesTrouveesF24 = new Array();
+          chiffresF24Termines = new Array();
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          choisirChiffreFiche24(donneesActuelles, '');
+        } else if (ficheCourante === 25) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = false;
+          modeJeuFiche25 = true;
+          modeJeuFiche26 = false;
+          etapeAlphabetF25 = 0;
+          partieTermineeFiche25 = false;
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          annoncerLettreFiche25(donneesActuelles, '');
+        } else if (ficheCourante === 26) {
+          modeEdition = false;
+          modeJeu = true;
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = false;
+          modeJeuFiche25 = false;
+          modeJeuFiche26 = true;
+          indexMotF26 = null;
+          nomMotF26 = null;
+          etapeLettreF26 = 0;
+          motsF26Trouves = new Array();
+          score = 0;
+          totalQuestions = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+          parler('Choisis une image puis appuie dans l\'ordre sur les quatre lettres qui composent son nom.');
+        } else {
+          const nom = bibliotheque.noms[ficheCourante] || ('Fiche ' + ficheCourante);
+          parler(nom);
+        }
+        return;
+      }
+
+      // 2-bis-0. Gestion spéciale Fiche 17 (Mode Découverte : comptines auto + lames libres)
+      if (ficheCourante === 17 && !modeJeu) {
+        const cleComptineDec = detecterComptineF17(index);
+        if (cleComptineDec) {
+          const titreC = COMPTINES_FICHE17[cleComptineDec].titre;
+          parler(titreC, function() {
+            if (ficheCourante === 17 && !modeJeu) {
+              jouerDemoComptineF17(cleComptineDec);
+            }
+          });
+          return;
+        }
+        if (NOTES_XYLOPHONE_F18[index] !== undefined) {
+          viderTimersF17();
+          jouerNoteXylophone(NOTES_XYLOPHONE_F18[index]);
+          ecranLcd.textContent = contenuCase || '';
+          return;
+        }
+      }
+
+      // 2-bis. Gestion spéciale Fiche 18 (Bandeaux colorés + Boutons 40/41/42 + Lames 30..39)
+      if (ficheCourante === 18) {
+        // Bandeaux colorés : sélectionnent le mode correspondant et énoncent sa règle (même en mode découverte)
+        if (index >= 1 && index <= 7) {
+          score = 0;
+          totalQuestions = 0;
+          demarrerModeFiche18('difficile', donneesActuelles, '');
+          return;
+        }
+        if (index >= 11 && index <= 14) {
+          score = 0;
+          totalQuestions = 0;
+          demarrerModeFiche18('facile', donneesActuelles, '');
+          return;
+        }
+        if (index >= 44 && index <= 47) {
+          score = 0;
+          totalQuestions = 0;
+          demarrerModeFiche18('simon', donneesActuelles, '');
+          return;
+        }
+
+        // Boutons Facile (40), Difficile (41), Simon (42) : engagent le jeu demandé si hors mode Jeu, ou jouent la note attendue en mode Jeu
+        if (index === 40 || index === 41 || index === 42) {
+          if (!modeJeu || !modeJeuFiche18) {
+            const modeBouton = (index === 40) ? 'facile' : ((index === 41) ? 'difficile' : 'simon');
+            score = 0;
+            totalQuestions = 0;
+            demarrerModeFiche18(modeBouton, donneesActuelles, '');
+          } else if (!lectureSequenceEnCoursF18 && sequenceF18.length > 0 && etapeSaisieF18 < sequenceF18.length) {
+            const indexNoteAttendue = sequenceF18[etapeSaisieF18];
+            jouerNoteXylophone(NOTES_XYLOPHONE_F18[indexNoteAttendue]);
+            allumerLameF18(indexNoteAttendue);
+            ecranLcd.textContent = 'Indice : ' + (donneesActuelles[indexNoteAttendue] || '');
+          }
+          return;
+        }
+
+        // Mode Découverte sur les 10 lames (30 à 39) : joue uniquement la note métallophone + affiche son nom sur l'écran LCD
+        if (!modeJeu) {
+          if (NOTES_XYLOPHONE_F18[index] !== undefined) {
+            jouerNoteXylophone(NOTES_XYLOPHONE_F18[index]);
+            ecranLcd.textContent = contenuCase || '';
+          }
+          return;
+        }
+      }
+
+      // 3. Mode Découverte (ou observation libre sur Fiche 19 pendant le jeu de la Fiche 20)
+      if (!modeJeu || (modeJeu && ficheCourante === 19)) {
+        bip(520, 100);
+        if (contenuCase) parler(contenuCase);
+        return;
+      }
+
+      // 4A. Mode spécial Fiche 1 (Parcours des moitiés en chaîne sur colonnes impaires)
+      if (modeJeu && modeJeuFiche1) {
+        if (!contenuCase) return;
+
+        // Seules les colonnes impaires (1, 3, 5, 7, 9 -> index % 10 pair : 0, 2, 4, 6, 8) sont actives
+        const colImpaire = ((index % COLONNES) % 2 === 0);
+        if (!colImpaire) return;
+
+        const texteCase = normaliserTexte(contenuCase);
+
+        if (partieTermineeFiche1) {
+          parler('Le parcours est terminé ! Appuie sur Jeu pour recommencer.');
+          return;
+        }
+
+        // Gestion de la case "départ" (ou "case départ")
+        if (texteCase === 'départ' || texteCase === 'case départ') {
+          const caseDroite = donneesActuelles[index + 1];
+          cibleFiche1 = (caseDroite && !estCaseVide(caseDroite) && !estCaseRouge(caseDroite))
+            ? normaliserTexte(caseDroite)
+            : 'ourson';
+          bip(660, 120);
+          parler('Trouve l\'autre moitié de ' + cibleFiche1 + '.');
+          return;
+        }
+
+        if (!cibleFiche1) {
+          bip(220, 180);
+          parler('Appuie d\'abord sur la case départ.');
+          return;
+        }
+
+        totalQuestions++;
+        if (texteCase === cibleFiche1 || texteCase.indexOf(cibleFiche1) !== -1) {
+          score++;
+          bip(880, 150);
+
+          const caseDroite = donneesActuelles[index + 1];
+          const texteDroite = normaliserTexte(caseDroite);
+
+          if (texteCase === 'c\'est fini' || texteDroite === 'c\'est fini' || texteDroite === 'fini') {
+            modeJeu = false;
+            modeJeuFiche1 = false;
+            partieTermineeFiche1 = false;
+            cibleFiche1 = null;
+            mettreAJourBoutonJeu();
+            dessiner();
+            parler(motBravo() + ' C\'est fini ! Tu as terminé le parcours avec ' + score + ' bonnes réponses.');
+          } else if (caseDroite && !estCaseVide(caseDroite) && !estCaseRouge(caseDroite)) {
+            cibleFiche1 = normaliserTexte(caseDroite);
+            parler(motBravo() + ' Trouve l\'autre moitié de ' + caseDroite + '.');
+          } else {
+            modeJeu = false;
+            modeJeuFiche1 = false;
+            partieTermineeFiche1 = false;
+            cibleFiche1 = null;
+            mettreAJourBoutonJeu();
+            dessiner();
+            parler(motBravo() + ' C\'est fini !');
+          }
+        } else {
+          bip(220, 200);
+          parler(motErreur() + ' essaie encore !');
+        }
+        return;
+      }
+
+      // 4C. Mode factorisé Fiches 3, 9, 12, 20 (Objet -> Case 40 ou Case 49)
+      if (modeJeu && modeJeuFiche3 && CONFIG_FICHES_BINAIRE[ficheCourante]) {
+        const cfgBinaire = CONFIG_FICHES_BINAIRE[ficheCourante];
+
+        if (estCaseVide(contenuCase)) {
+          if (cfgBinaire && cfgBinaire.rappelSurCaseVide) {
+            bip(330, 100);
+            parler(cfgBinaire.regle);
+          }
+          return;
+        }
+
+        const estBoutonReponse = (index === 40 || index === 49);
+
+        if (!estBoutonReponse) {
+          if (TABLE_ASSOCIATION_F3[index] === undefined) return;
+          if (imagesTraiteesFiche3.indexOf(index) !== -1) {
+            bip(520, 100);
+            parler('Tu as déjà traité cette image ! Choisis-en une autre.');
+            return;
+          }
+          indexCibleFiche3 = index;
+          objetCibleFiche3 = contenuCase.trim();
+          bip(660, 120);
+          parler(objetCibleFiche3);
+          return;
+        }
+
+        if (indexCibleFiche3 === null) {
+          bip(220, 180);
+          parler(cfgBinaire.rappelAvantChoix);
+          return;
+        }
+
+        const indexAttendu = TABLE_ASSOCIATION_F3[indexCibleFiche3];
+        totalQuestions++;
+
+        if (index === indexAttendu) {
+          score++;
+          bip(880, 150);
+          const motValide = objetCibleFiche3;
+          imagesTraiteesFiche3.push(indexCibleFiche3);
+          indexCibleFiche3 = null;
+          objetCibleFiche3 = null;
+
+          const totalImagesFicheBinaire = obtenirClesJouables(donneesActuelles).filter(function(k) {
+            const idx = parseInt(k, 10);
+            return idx !== 40 && idx !== 49 && TABLE_ASSOCIATION_F3[idx] !== undefined;
+          }).length;
+
+          if (imagesTraiteesFiche3.length >= totalImagesFicheBinaire) {
+            modeJeu = false;
+            modeJeuFiche3 = false;
+            indexCibleFiche3 = null;
+            objetCibleFiche3 = null;
+            imagesTraiteesFiche3 = [];
+            mettreAJourBoutonJeu();
+            dessiner();
+            parler(motBravo() + ' Félicitations ! Tu as traité toutes les images de cette fiche !');
+          } else {
+            parler(cfgBinaire.bravo(motValide));
+          }
+        } else {
+          bip(220, 200);
+          parler(cfgBinaire.erreur(objetCibleFiche3));
+        }
+        return;
+      }
+
+      // 4C-bis. Mode factorisé Fiches 4, 6 et 14 (Modèle ligne 1 -> 4 éléments lignes 2 à 5 par table d'index)
+      if (modeJeu && modeJeuL1_4X) {
+        if (!contenuCase) return;
+        const cfg = CONFIG_FICHES_L1_4X[ficheCourante];
+        if (!cfg) return;
+        const ligne = Math.floor(index / COLONNES);
+
+        if (ligne === 0) {
+          if (!cfg.associations[index]) return;
+          if (modelesTerminesL1_4X.indexOf(index) !== -1) {
+            bip(520, 100);
+            parler('Tu as déjà terminé celui-ci ! Choisis un autre modèle sur la première ligne.');
+            return;
+          }
+          indexModeleL1_4X = index;
+          nomModeleL1_4X = contenuCase.trim();
+          casesTrouveesL1_4X = [];
+          bip(660, 120);
+          parler(cfg.choixModele(nomModeleL1_4X));
+          return;
+        }
+
+        if (indexModeleL1_4X === null) {
+          bip(220, 180);
+          parler(cfg.erreurSansModele);
+          return;
+        }
+
+        if (casesTrouveesL1_4X.indexOf(index) !== -1) {
+          bip(520, 100);
+          parler('Tu as déjà trouvé cet élément ! Cherche encore.');
+          return;
+        }
+
+        const ciblesAttendues = cfg.associations[indexModeleL1_4X] || [];
+        totalQuestions++;
+
+        if (ciblesAttendues.indexOf(index) !== -1) {
+          score++;
+          casesTrouveesL1_4X.push(index);
+          bip(880, 150);
+
+          if (casesTrouveesL1_4X.length >= ciblesAttendues.length) {
+            const nomTermine = nomModeleL1_4X;
+            modelesTerminesL1_4X.push(indexModeleL1_4X);
+            indexModeleL1_4X = null;
+            nomModeleL1_4X = null;
+            casesTrouveesL1_4X = [];
+
+            if (modelesTerminesL1_4X.length >= Object.keys(cfg.associations).length) {
+              modeJeu = false;
+              modeJeuL1_4X = false;
+              indexModeleL1_4X = null;
+              nomModeleL1_4X = null;
+              casesTrouveesL1_4X = [];
+              modelesTerminesL1_4X = [];
+              mettreAJourBoutonJeu();
+              dessiner();
+              parler(motBravo() + ' Félicitations ! Tu as trouvé tous les éléments de cette fiche !');
+            } else {
+              parler(motBravo() + ' ' + cfg.modeleTermine(nomTermine));
+            }
+          } else {
+            const restantes = ciblesAttendues.length - casesTrouveesL1_4X.length;
+            parler(motBravo() + ' Encore ' + restantes + ' élément' + (restantes > 1 ? 's' : '') + ' à trouver.');
+          }
+        } else {
+          bip(220, 200);
+          parler(motErreur() + ' ' + cfg.erreurElement(nomModeleL1_4X));
+        }
+        return;
+      }
+
+      // 4C-ter. Mode factorisé Groupe C : Fiches 10, 13, 23 (8 questions à gauche -> 14 réponses à droite)
+      if (modeJeu && modeJeuGroupeC && CONFIG_FICHES_GROUPE_C[ficheCourante]) {
+        const cfgGroupeC = CONFIG_FICHES_GROUPE_C[ficheCourante];
+
+        if (!contenuCase || estCaseVide(contenuCase)) {
+          bip(330, 100);
+          parler(cfgGroupeC.regle);
+          return;
+        }
+
+        // Clic sur une des 8 cases questions à gauche
+        if (cfgGroupeC.associations[index] !== undefined) {
+          if (questionsTrouveesGroupeC.indexOf(index) !== -1) {
+            bip(520, 100);
+            parler('Tu as déjà trouvé cette réponse ! Choisis une autre question.');
+            return;
+          }
+          indexQuestionGroupeC = index;
+          nomQuestionGroupeC = contenuCase.trim();
+          bip(660, 120);
+          parler(cfgGroupeC.choixQuestion(nomQuestionGroupeC));
+          return;
+        }
+
+        // Clic sur une des 14 cases réponses à droite
+        if (ZONES_REPONSES_GROUPE_C.indexOf(index) !== -1) {
+          if (indexQuestionGroupeC === null) {
+            bip(220, 180);
+            parler(cfgGroupeC.rappelAvantChoix);
+            return;
+          }
+
+          const indexAttendu = cfgGroupeC.associations[indexQuestionGroupeC];
+          totalQuestions++;
+
+          if (index === indexAttendu) {
+            score++;
+            questionsTrouveesGroupeC.push(indexQuestionGroupeC);
+            indexQuestionGroupeC = null;
+            nomQuestionGroupeC = null;
+            bip(880, 150);
+
+            if (questionsTrouveesGroupeC.length >= Object.keys(cfgGroupeC.associations).length) {
+              modeJeu = false;
+              modeJeuGroupeC = false;
+              indexQuestionGroupeC = null;
+              nomQuestionGroupeC = null;
+              questionsTrouveesGroupeC = new Array();
+              mettreAJourBoutonJeu();
+              dessiner();
+              parler(cfgGroupeC.fin());
+            } else {
+              parler(cfgGroupeC.bravo(contenuCase.trim()));
+            }
+          } else {
+            bip(220, 200);
+            parler(cfgGroupeC.erreur());
+          }
+          return;
+        }
+
+        // Toute autre case rappelle la règle
+        bip(330, 100);
+        parler(cfgGroupeC.regle);
+        return;
+      }
+
+      // 4C-ter. Mode spécial Fiche 5 (Actions colonnes impaires -> Objets colonnes paires)
+      if (modeJeu && modeJeuFiche5) {
+        if (!contenuCase) return;
+        const colImpaire = ((index % COLONNES) % 2 === 0);
+
+        if (colImpaire) {
+          if (PAIRES_FICHE5[index] === undefined) return;
+          if (pairesF5Trouvees.indexOf(index) !== -1) {
+            bip(520, 100);
+            parler('Tu as déjà trouvé cet objet ! Choisis une autre action.');
+            return;
+          }
+          actionCibleIndexFiche5 = index;
+          actionCibleNomFiche5 = contenuCase.trim();
+          bip(660, 120);
+          parler('Qu\'est-ce qui est nécessaire pour ' + actionCibleNomFiche5 + ' ?');
+          return;
+        }
+
+        if (actionCibleIndexFiche5 === null) {
+          bip(220, 180);
+          parler('Appuie d\'abord sur une image indiquant une action.');
+          return;
+        }
+
+        const indexObjetAttendu = PAIRES_FICHE5[actionCibleIndexFiche5];
+        totalQuestions++;
+
+        if (index === indexObjetAttendu) {
+          score++;
+          bip(880, 150);
+          const objetValide = contenuCase.trim();
+          pairesF5Trouvees.push(actionCibleIndexFiche5);
+          actionCibleIndexFiche5 = null;
+          actionCibleNomFiche5 = null;
+
+          if (pairesF5Trouvees.length >= Object.keys(PAIRES_FICHE5).length) {
+            modeJeu = false;
+            modeJeuFiche5 = false;
+            actionCibleIndexFiche5 = null;
+            actionCibleNomFiche5 = null;
+            pairesF5Trouvees = [];
+            mettreAJourBoutonJeu();
+            dessiner();
+            parler(motBravo() + ' C\'est bien ' + objetValide + '. Félicitations, tu as trouvé tous les objets de la fiche !');
+          } else {
+            parler(motBravo() + ' C\'est bien ' + objetValide + '. Choisis une autre action.');
+          }
+        } else {
+          bip(220, 200);
+          parler(motErreur() + ' essaie encore !');
+        }
+        return;
+      }
+
+      // 4C-quater. Mode spécial Fiche 15 (Image entière -> 2 syllabes dans l'ordre)
+      if (modeJeu && modeJeuFiche15) {
+        if (!contenuCase) return;
+
+        // 1. Clic sur une image entière (colonnes 1, 2, 9, 10 -> index % 10 vaut 0, 1, 8 ou 9)
+        if (SYLLABES_FICHE15[index] !== undefined) {
+          if (motsF15Trouves.indexOf(index) !== -1) {
+            bip(520, 100);
+            parler('Tu as déjà composé ce mot ! Choisis une autre image entière.');
+            return;
+          }
+          indexMotF15 = index;
+          nomMotF15 = contenuCase.trim();
+          etapeSyllabeF15 = 0;
+          bip(660, 120);
+          parler(nomMotF15 + '. Appuie sur la première syllabe.');
+          return;
+        }
+
+        // 2. Clic sur une syllabe sans avoir choisi de mot entier
+        if (indexMotF15 === null) {
+          bip(220, 180);
+          parler('Appuie d\'abord sur une image entière.');
+          return;
+        }
+
+        const syllabesAttendues = SYLLABES_FICHE15[indexMotF15];
+        const indexSyllabeAttendue = syllabesAttendues[etapeSyllabeF15];
+        totalQuestions++;
+
+        if (index === indexSyllabeAttendue) {
+          score++;
+          bip(880, 150);
+          const syllabeValidee = contenuCase.trim();
+
+          if (etapeSyllabeF15 === 0) {
+            etapeSyllabeF15 = 1;
+            ecranLcd.textContent = nomMotF15 + ' : syllabe 2 ?';
+            parler(motBravo() + ' Maintenant appuie sur la deuxième syllabe de ' + nomMotF15 + '.');
+          } else {
+            const motTermine = nomMotF15;
+            motsF15Trouves.push(indexMotF15);
+            indexMotF15 = null;
+            nomMotF15 = null;
+            etapeSyllabeF15 = 0;
+
+            if (motsF15Trouves.length >= Object.keys(SYLLABES_FICHE15).length) {
+              modeJeu = false;
+              modeJeuFiche15 = false;
+              indexMotF15 = null;
+              nomMotF15 = null;
+              etapeSyllabeF15 = 0;
+              motsF15Trouves = [];
+              mettreAJourBoutonJeu();
+              dessiner();
+              parler(motBravo() + ' ' + motTermine + ' ! Félicitations, tu as reconstitué tous les mots de la fiche !');
+            } else {
+              parler(motBravo() + ' ' + motTermine + ' ! Choisis une autre image entière.');
+            }
+          }
+        } else {
+          bip(220, 200);
+          if (etapeSyllabeF15 === 1 && index === syllabesAttendues[0]) {
+            parler(motErreur() + ' tu as déjà trouvé la première syllabe, cherche maintenant la deuxième syllabe de ' + nomMotF15 + ' !');
+          } else {
+            parler(motErreur() + ' ce n\'est pas la bonne syllabe pour ' + nomMotF15 + ', essaie encore !');
+          }
+        }
+        return;
+      }
+
+      // 4C-quinquies. Mode spécial Fiche 16 (Point noir gros réveil -> Case rose + Case bleue)
+      if (modeJeu && modeJeuFiche16) {
+        if (!contenuCase) return;
+
+        // 1. Clic sur un point noir près d'un gros réveil
+        if (REVEILS_FICHE16[index] !== undefined) {
+          if (reveilsF16Termines.indexOf(index) !== -1) {
+            bip(520, 100);
+            parler('Tu as déjà trouvé les deux horloges pour cette heure ! Choisis un autre gros réveil.');
+            return;
+          }
+          indexReveilF16 = index;
+          nomReveilF16 = contenuCase.trim();
+          ciblesTrouveesF16 = new Array();
+          bip(660, 120);
+          parler(nomReveilF16 + '. Appuie sur les deux petits réveils rose et bleu qui indiquent la même heure.');
+          return;
+        }
+
+        // 2. Clic sur un petit réveil sans avoir sélectionné de gros réveil
+        if (indexReveilF16 === null) {
+          bip(220, 180);
+          parler('Appuie d\'abord sur un point noir près d\'un gros réveil.');
+          return;
+        }
+
+        // 3. Vérification si cette petite horloge a déjà été trouvée pour l'heure en cours
+        if (ciblesTrouveesF16.indexOf(index) !== -1) {
+          bip(520, 100);
+          parler('Tu as déjà trouvé ce petit réveil ! Cherche l\'autre couleur pour ' + nomReveilF16 + '.');
+          return;
+        }
+
+        const ciblesAttendues = REVEILS_FICHE16[indexReveilF16];
+        totalQuestions++;
+
+        if (ciblesAttendues.indexOf(index) !== -1) {
+          score++;
+          bip(880, 150);
+          ciblesTrouveesF16.push(index);
+
+          if (ciblesTrouveesF16.length >= ciblesAttendues.length) {
+            const heureTerminee = nomReveilF16;
+            reveilsF16Termines.push(indexReveilF16);
+            indexReveilF16 = null;
+            nomReveilF16 = null;
+            ciblesTrouveesF16 = new Array();
+
+            if (reveilsF16Termines.length >= Object.keys(REVEILS_FICHE16).length) {
+              modeJeu = false;
+              modeJeuFiche16 = false;
+              indexReveilF16 = null;
+              nomReveilF16 = null;
+              ciblesTrouveesF16 = new Array();
+              reveilsF16Termines = new Array();
+              mettreAJourBoutonJeu();
+              dessiner();
+              parler(motBravo() + ' Tu as trouvé les deux réveils pour ' + heureTerminee + '. Félicitations, tu sais lire toutes les heures de la fiche !');
+            } else {
+              parler(motBravo() + ' Tu as trouvé les deux réveils pour ' + heureTerminee + ' ! Choisis un autre gros réveil.');
+            }
+          } else {
+            parler(motBravo() + ' Encore un petit réveil à trouver pour ' + nomReveilF16 + '.');
+          }
+        } else {
+          bip(220, 200);
+          parler(motErreur() + ' ce réveil n\'indique pas ' + nomReveilF16 + ', essaie encore !');
+        }
+        return;
+      }
+
+      // 4C-quinquies-0. Mode spécial Fiche 17 (Comptines guidées pas à pas)
+      if (modeJeu && modeJeuFiche17) {
+        // Permet de choisir ou changer de comptine en appuyant sur son titre
+        const cleComptineJeu = detecterComptineF17(index);
+        if (cleComptineJeu) {
+          selectionnerComptineJeuF17(cleComptineJeu, donneesActuelles);
+          return;
+        }
+
+        if (NOTES_XYLOPHONE_F18[index] === undefined) return;
+
+        // Joue toujours la note frappée par l'enfant
+        jouerNoteXylophone(NOTES_XYLOPHONE_F18[index]);
+
+        if (!comptineActiveF17) {
+          parler('Choisis d\'abord une comptine en appuyant sur son titre : Au clair de la lune, Frère Jacques ou Meunier tu dors.');
+          return;
+        }
+
+        const comptine = COMPTINES_FICHE17[comptineActiveF17];
+        const indexLameAttendue = comptine.notes[etapeNoteF17][0];
+        totalQuestions++;
+
+        if (index === indexLameAttendue) {
+          score++;
+          etapeNoteF17++;
+
+          if (etapeNoteF17 >= comptine.notes.length) {
+            viderTimersF17();
+            const titreFini = comptine.titre;
+            comptineActiveF17 = null;
+            etapeNoteF17 = 0;
+            parler(motBravo() + ' Tu as joué tout ' + titreFini + ' ! Choisis une autre comptine.');
+          } else {
+            const prochaineLame = comptine.notes[etapeNoteF17][0];
+            const nomProchaine = donneesActuelles[prochaineLame] || '';
+            allumerLameGuideeF17(prochaineLame, true);
+            ecranLcd.textContent = comptine.titre + ' : ' + nomProchaine + ' (' + (etapeNoteF17 + 1) + '/' + comptine.notes.length + ')';
+          }
+        } else {
+          const nomAttendue = donneesActuelles[indexLameAttendue] || '';
+          allumerLameGuideeF17(indexLameAttendue, true);
+          ecranLcd.textContent = 'Essaie encore : ' + nomAttendue;
+        }
+        return;
+      }
+
+      // 4C-quinquies-bis. Mode spécial Fiche 18 (Xylophone : Facile, Difficile, Simon)
+      if (modeJeu && modeJeuFiche18) {
+        if (NOTES_XYLOPHONE_F18[index] === undefined) return;
+        if (lectureSequenceEnCoursF18 || sequenceF18.length === 0) return;
+
+        // Joue toujours la note frappée par l'enfant
+        jouerNoteXylophone(NOTES_XYLOPHONE_F18[index]);
+
+        const indexAttendu = sequenceF18[etapeSaisieF18];
+        totalQuestions++;
+
+        if (index === indexAttendu) {
+          score++;
+          etapeSaisieF18++;
+          ecranLcd.textContent = '✓ ' + (contenuCase || '') + ' (' + etapeSaisieF18 + '/' + sequenceF18.length + ')';
+
+          if (etapeSaisieF18 >= sequenceF18.length) {
+            ecranLcd.textContent = '✓ Séquence réussie !';
+            setTimeout(function() {
+              if (modeJeu && modeJeuFiche18) {
+                nouvelleSequenceF18(donneesActuelles, motBravo());
+              }
+            }, 1350);
+          }
+        } else {
+          if (sousModeF18 === 'simon') {
+            const nbNotesMemorisees = Math.max(0, sequenceF18.length - 1);
+            viderTimersSequenceF18();
+            modeJeu = false;
+            modeJeuFiche18 = false;
+            sequenceF18 = new Array();
+            etapeSaisieF18 = 0;
+            mettreAJourBoutonJeu();
+            dessiner();
+
+            setTimeout(function() {
+              if (nbNotesMemorisees === 0) {
+                parler(motErreur() + ' ce n\'était pas la bonne note ! La partie de Simon est terminée.');
+              } else if (nbNotesMemorisees === 1) {
+                parler(motErreur() + ' ce n\'était pas la bonne note ! Tu as mémorisé une note !');
+              } else {
+                parler(motErreur() + ' ce n\'était pas la bonne note ! Tu as mémorisé ' + nbNotesMemorisees + ' notes successives !');
+              }
+            }, 450);
+          } else {
+            etapeSaisieF18 = 0;
+            setTimeout(function() {
+              if (modeJeu && modeJeuFiche18) {
+                parler(motErreur() + ' ce n\'était pas la bonne note, réécoute et essaie encore !', function() {
+                  if (modeJeu && modeJeuFiche18) {
+                    jouerSequenceF18(donneesActuelles);
+                  }
+                });
+              }
+            }, 450);
+          }
+        }
+        return;
+      }
+
+      // 4C-sexies. Mode spécial Fiche 21 (Mémoire séquentielle croissante)
+      if (modeJeu && modeJeuFiche21) {
+        if (!contenuCase) return;
+
+        const indexAttendu = suiteMemoireF21[etapeSaisieF21];
+        const indexPaireCliquee = (index % 2 === 0) ? index : (index - 1);
+        totalQuestions++;
+
+        if (indexPaireCliquee === indexAttendu) {
+          score++;
+          bip(880, 120);
+          etapeSaisieF21++;
+
+          // Toute la séquence en cours a été restituée dans le bon ordre
+          if (etapeSaisieF21 >= suiteMemoireF21.length) {
+            ajouterNouvelleImageFiche21(donneesActuelles, motBravo());
+          } else {
+            // Étape intermédiaire validée : feedback visuel/sonore léger pour ne pas couper la concentration
+            ecranLcd.textContent = '✓ ' + contenuCase.trim() + ' (' + etapeSaisieF21 + '/' + suiteMemoireF21.length + ')';
+          }
+        } else {
+          // Erreur : arrêt immédiat de la partie et annonce du nombre d'images successives mémorisées
+          bip(220, 220);
+          const nbMemorisees = Math.max(0, suiteMemoireF21.length - 1);
+          modeJeu = false;
+          modeJeuFiche21 = false;
+          suiteMemoireF21 = new Array();
+          etapeSaisieF21 = 0;
+          mettreAJourBoutonJeu();
+          dessiner();
+
+          if (nbMemorisees === 0) {
+            parler(motErreur() + ' ce n\'était pas la bonne image ! La partie est terminée.');
+          } else if (nbMemorisees === 1) {
+            parler(motErreur() + ' ce n\'était pas la bonne image ! Tu as mémorisé une image !');
+          } else {
+            parler(motErreur() + ' ce n\'était pas la bonne image ! Tu as mémorisé ' + nbMemorisees + ' images successives !');
+          }
+        }
+        return;
+      }
+
+      // 4C-septies. Mode spécial Fiche 24 (Chiffre L1 annoncé -> clic sur le chiffre L1 + ses 4 images en dessous)
+      if (modeJeu && modeJeuFiche24) {
+        if (!contenuCase) return;
+        const ligne = Math.floor(index / COLONNES);
+
+        // Étape 1 : L'enfant doit d'abord appuyer sur le chiffre demandé en première ligne
+        if (!chiffreL1ValideF24) {
+          totalQuestions++;
+          if (index === indexChiffreCibleF24) {
+            score++;
+            chiffreL1ValideF24 = true;
+            bip(880, 120);
+            parler(motBravo() + ' C\'est bien le chiffre ' + nomChiffreCibleF24 + '. Trouve maintenant les quatre images correspondantes en dessous.');
+          } else {
+            bip(220, 200);
+            parler(motErreur() + ' appuie d\'abord sur le chiffre ' + nomChiffreCibleF24 + ' sur la première ligne !');
+          }
+          return;
+        }
+
+        // Étape 2 : Le chiffre L1 est validé, recherche des 4 images correspondantes en lignes 2 à 5
+        if (ligne === 0) {
+          bip(330, 100);
+          parler('Tu as déjà validé le chiffre ' + nomChiffreCibleF24 + '. Cherche maintenant les images correspondantes en dessous.');
+          return;
+        }
+
+        if (ciblesTrouveesF24.indexOf(index) !== -1) {
+          bip(520, 100);
+          parler('Tu as déjà trouvé cette image ! Cherche encore.');
+          return;
+        }
+
+        const ciblesAttendues = TABLE_ASSOCIATION_L1_4X[indexChiffreCibleF24] || new Array();
+        totalQuestions++;
+
+        if (ciblesAttendues.indexOf(index) !== -1) {
+          score++;
+          ciblesTrouveesF24.push(index);
+          bip(880, 150);
+
+          if (ciblesTrouveesF24.length >= ciblesAttendues.length) {
+            chiffresF24Termines.push(indexChiffreCibleF24);
+            choisirChiffreFiche24(donneesActuelles, motBravo() + ' Tu as trouvé les quatre images pour le chiffre ' + nomChiffreCibleF24 + '.');
+          } else {
+            const restantes = ciblesAttendues.length - ciblesTrouveesF24.length;
+            const nbTexte = (restantes === 1) ? 'une' : restantes;
+            parler(motBravo() + ' Encore ' + nbTexte + ' image' + (restantes > 1 ? 's' : '') + ' à trouver pour le chiffre ' + nomChiffreCibleF24 + '.');
+          }
+        } else {
+          bip(220, 200);
+          parler(motErreur() + ' cette image ne correspond pas au chiffre ' + nomChiffreCibleF24 + ', essaie encore !');
+        }
+        return;
+      }
+
+      // 4C-octies. Mode spécial Fiche 25 (Parcours alphabétique guidé de A à Z)
+      if (modeJeu && modeJeuFiche25) {
+        if (!contenuCase) return;
+
+        if (partieTermineeFiche25) {
+          parler('Tu as déjà terminé tout l\'alphabet ! Appuie sur Stop puis sur Jeu pour recommencer.');
+          return;
+        }
+
+        const indexAttendu = PARCOURS_ALPHABET_F25[etapeAlphabetF25];
+        const nomAttendu = (donneesActuelles[indexAttendu] || '').trim();
+        totalQuestions++;
+
+        if (index === indexAttendu) {
+          score++;
+          bip(880, 150);
+          etapeAlphabetF25++;
+
+          if (etapeAlphabetF25 >= PARCOURS_ALPHABET_F25.length) {
+            modeJeu = false;
+            modeJeuFiche25 = false;
+            partieTermineeFiche25 = false;
+            etapeAlphabetF25 = 0;
+            mettreAJourBoutonJeu();
+            dessiner();
+            parler(motBravo() + ' Félicitations ! Tu as trouvé toutes les lettres de l\'alphabet jusqu\'à Z !');
+          } else {
+            annoncerLettreFiche25(donneesActuelles, motBravo());
+          }
+        } else {
+          bip(220, 200);
+          parler(motErreur() + ' cherche ' + nomAttendu + ' !');
+        }
+        return;
+      }
+
+      // 4C-nonies. Mode spécial Fiche 26 (Image -> 4 lettres dans l'ordre)
+      if (modeJeu && modeJeuFiche26) {
+        if (!contenuCase) return;
+
+        // 1. Clic sur une des 18 images
+        if (LETTRES_FICHE26[index] !== undefined) {
+          if (motsF26Trouves.indexOf(index) !== -1) {
+            bip(520, 100);
+            parler('Tu as déjà écrit ce mot ! Choisis une autre image.');
+            return;
+          }
+          indexMotF26 = index;
+          nomMotF26 = contenuCase.trim();
+          etapeLettreF26 = 0;
+          bip(660, 120);
+          parler(nomMotF26 + '. Appuie dans l\'ordre sur les quatre lettres qui composent son nom.');
+          return;
+        }
+
+        // 2. Clic sur une lettre sans avoir choisi d'image
+        if (indexMotF26 === null) {
+          bip(220, 180);
+          parler('Choisis d\'abord une image puis appuie dans l\'ordre sur les quatre lettres qui composent son nom.');
+          return;
+        }
+
+        const lettresAttendues = LETTRES_FICHE26[indexMotF26];
+        const indexLettreAttendue = lettresAttendues[etapeLettreF26];
+        totalQuestions++;
+
+        if (index === indexLettreAttendue) {
+          score++;
+          bip(880, 150);
+          const lettreValidee = contenuCase.trim();
+          etapeLettreF26++;
+
+          if (etapeLettreF26 >= lettresAttendues.length) {
+            const motTermine = nomMotF26;
+            motsF26Trouves.push(indexMotF26);
+            indexMotF26 = null;
+            nomMotF26 = null;
+            etapeLettreF26 = 0;
+
+            if (motsF26Trouves.length >= Object.keys(LETTRES_FICHE26).length) {
+              modeJeu = false;
+              modeJeuFiche26 = false;
+              indexMotF26 = null;
+              nomMotF26 = null;
+              etapeLettreF26 = 0;
+              motsF26Trouves = new Array();
+              mettreAJourBoutonJeu();
+              dessiner();
+              parler(motBravo() + ' ' + motTermine + ' ! Félicitations, tu as écrit tous les mots de la fiche !');
+            } else {
+              parler(motBravo() + ' ' + motTermine + ' ! Choisis une autre image.');
+            }
+          } else {
+            const restantes = lettresAttendues.length - etapeLettreF26;
+            const nbTexte = (restantes === 1) ? 'une' : restantes;
+            parler(motBravo() + ' Encore ' + nbTexte + ' lettre' + (restantes > 1 ? 's' : '') + ' pour ' + nomMotF26 + '.');
+          }
+        } else {
+          bip(220, 200);
+          parler(motErreur() + ' ce n\'est pas la bonne lettre pour ' + nomMotF26 + ', essaie encore !');
+        }
+        return;
+      }
+
+      // 4D. Mode Quizz Aléatoire standard
+      if (questionActuelle !== null) {
+        if (index === questionActuelle) {
+          score++;
+          bip(880, 150);
+          const cibleSuivante = nouvelleQuestion;
+          questionActuelle = null;
+          parler(motBravo() + ' C\'est bien ' + contenuCase, cibleSuivante);
+        } else {
+          bip(220, 200);
+          parler(motErreur() + ' essaie encore !');
+        }
+      }
+    }
+
+    function actionBouton(type) {
+      const donneesActuelles = bibliotheque.donnees[ficheCourante] || {};
+
+      if (type === 'debut') {
+        bip(600, 90);
+        window.changerFiche(0);
+      } else if (type === 'prec') {
+        bip(560, 90);
+        const cible = ficheCourante > 0 ? ficheCourante - 1 : 0;
+        window.changerFiche(cible);
+      } else if (type === 'suiv') {
+        bip(560, 90);
+        const cible = ficheCourante < NB_FICHES ? ficheCourante + 1 : NB_FICHES;
+        window.changerFiche(cible);
+      } else if (type === 'fin') {
+        bip(600, 90);
+        window.changerFiche(NB_FICHES);
+      } else if (type === 'jeu') {
+        if (ficheCourante === 0) {
+          bip(520, 100);
+          parler('Utilise les flèches violettes pour te rendre sur la fiche de ton choix.');
+          return;
+        }
+        // Si un jeu est en cours, le bouton agit comme "STOP" et revient au mode Découverte
+        if (modeJeu) {
+          modeJeu = false;
+          modeJeuFiche1 = false;
+          cibleFiche1 = null;
+          partieTermineeFiche1 = false;
+          modeJeuFiche3 = false;
+          indexCibleFiche3 = null;
+          objetCibleFiche3 = null;
+          imagesTraiteesFiche3 = [];
+          modeJeuL1_4X = false;
+          indexModeleL1_4X = null;
+          nomModeleL1_4X = null;
+          casesTrouveesL1_4X = [];
+          modelesTerminesL1_4X = [];
+          modeJeuGroupeC = false;
+          indexQuestionGroupeC = null;
+          nomQuestionGroupeC = null;
+          questionsTrouveesGroupeC = new Array();
+          modeJeuFiche5 = false;
+          actionCibleIndexFiche5 = null;
+          actionCibleNomFiche5 = null;
+          pairesF5Trouvees = [];
+          modeJeuFiche15 = false;
+          indexMotF15 = null;
+          nomMotF15 = null;
+          etapeSyllabeF15 = 0;
+          motsF15Trouves = [];
+          const etaitFiche21 = modeJeuFiche21;
+          const nbMemoriseesF21 = Math.max(0, suiteMemoireF21.length - 1);
+          modeJeuFiche16 = false;
+          indexReveilF16 = null;
+          nomReveilF16 = null;
+          ciblesTrouveesF16 = new Array();
+          reveilsF16Termines = new Array();
+          viderTimersF17();
+          modeJeuFiche17 = false;
+          comptineActiveF17 = null;
+          etapeNoteF17 = 0;
+          const etaitSimonF18 = (modeJeuFiche18 && sousModeF18 === 'simon');
+          const nbNotesSimonF18 = Math.max(0, sequenceF18.length - 1);
+          viderTimersSequenceF18();
+          modeJeuFiche18 = false;
+          sequenceF18 = new Array();
+          etapeSaisieF18 = 0;
+          modeJeuFiche21 = false;
+          suiteMemoireF21 = new Array();
+          etapeSaisieF21 = 0;
+          modeJeuFiche24 = false;
+          indexChiffreCibleF24 = null;
+          nomChiffreCibleF24 = null;
+          chiffreL1ValideF24 = false;
+          ciblesTrouveesF24 = new Array();
+          chiffresF24Termines = new Array();
+          modeJeuFiche25 = false;
+          etapeAlphabetF25 = 0;
+          partieTermineeFiche25 = false;
+          modeJeuFiche26 = false;
+          indexMotF26 = null;
+          nomMotF26 = null;
+          etapeLettreF26 = 0;
+          motsF26Trouves = new Array();
+          questionActuelle = null;
+          mettreAJourBoutonJeu();
+          dessiner();
+          bip(440, 120);
+          if (etaitFiche21 && nbMemoriseesF21 > 0) {
+            const nbTexteF21 = (nbMemoriseesF21 === 1) ? 'une' : nbMemoriseesF21;
+            parler('Jeu arrêté. Félicitations, tu as mémorisé ' + nbTexteF21 + ' image' + (nbMemoriseesF21 > 1 ? 's' : '') + ' successive' + (nbMemoriseesF21 > 1 ? 's' : '') + ' !');
+          } else if (etaitSimonF18 && nbNotesSimonF18 > 0) {
+            const nbTxt = (nbNotesSimonF18 === 1) ? 'une' : nbNotesSimonF18;
+            parler('Jeu arrêté. Félicitations, tu as mémorisé ' + nbTxt + ' note' + (nbNotesSimonF18 > 1 ? 's' : '') + ' successive' + (nbNotesSimonF18 > 1 ? 's' : '') + ' !');
+          } else {
+            parler('Jeu arrêté. Mode découverte.');
+          }
+          return;
+        }
+
+        const clesJouables = obtenirClesJouables(donneesActuelles);
+        if (clesJouables.length === 0) {
+          parler('Cette fiche ne contient aucune case jouable.');
+          return;
+        }
+        modeEdition = false;
+        modeJeu = true;
+        score = 0;
+        totalQuestions = 0;
+        mettreAJourBoutonJeu();
+        dessiner();
+        bip(740, 120);
+
+        if (ficheCourante === 1) {
+          modeJeuFiche1 = true;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          cibleFiche1 = null;
+          partieTermineeFiche1 = false;
+          questionActuelle = null;
+          parler('Appuie sur la case départ.');
+        } else if (CONFIG_FICHES_BINAIRE[ficheCourante]) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = true;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          indexCibleFiche3 = null;
+          objetCibleFiche3 = null;
+          imagesTraiteesFiche3 = [];
+          questionActuelle = null;
+          parler(CONFIG_FICHES_BINAIRE[ficheCourante].regle);
+        } else if (CONFIG_FICHES_L1_4X[ficheCourante]) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = true;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          indexModeleL1_4X = null;
+          nomModeleL1_4X = null;
+          casesTrouveesL1_4X = [];
+          modelesTerminesL1_4X = [];
+          questionActuelle = null;
+          parler(CONFIG_FICHES_L1_4X[ficheCourante].consigne);
+        } else if (CONFIG_FICHES_GROUPE_C[ficheCourante]) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = true;
+          modeJeuFiche5 = false;
+          indexQuestionGroupeC = null;
+          nomQuestionGroupeC = null;
+          questionsTrouveesGroupeC = new Array();
+          questionActuelle = null;
+          parler(CONFIG_FICHES_GROUPE_C[ficheCourante].regle);
+        } else if (ficheCourante === 5) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = true;
+          modeJeuFiche15 = false;
+          actionCibleIndexFiche5 = null;
+          actionCibleNomFiche5 = null;
+          pairesF5Trouvees = [];
+          questionActuelle = null;
+          parler('Appuie sur une image indiquant une action puis sur l\'objet qui s\'y rapporte.');
+        } else if (ficheCourante === 15) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = true;
+          modeJeuFiche16 = false;
+          indexMotF15 = null;
+          nomMotF15 = null;
+          etapeSyllabeF15 = 0;
+          motsF15Trouves = [];
+          questionActuelle = null;
+          parler('Appuie sur une image entière puis dans l\'ordre sur chaque syllabe qui compose le mot.');
+        } else if (ficheCourante === 16) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = true;
+          modeJeuFiche21 = false;
+          indexReveilF16 = null;
+          nomReveilF16 = null;
+          ciblesTrouveesF16 = new Array();
+          reveilsF16Termines = new Array();
+          questionActuelle = null;
+          parler('Appuie sur un point noir près d\'un gros réveil puis sur les cases roses et bleues qui indiquent la même heure.');
+        } else if (ficheCourante === 17) {
+          viderTimersF17();
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche17 = true;
+          modeJeuFiche18 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = false;
+          modeJeuFiche25 = false;
+          modeJeuFiche26 = false;
+          comptineActiveF17 = null;
+          etapeNoteF17 = 0;
+          questionActuelle = null;
+          parler('Choisis une comptine en appuyant sur son titre : Au clair de la lune, Frère Jacques ou Meunier tu dors.');
+        } else if (ficheCourante === 18) {
+          demarrerModeFiche18('facile', donneesActuelles, '');
+        } else if (ficheCourante === 21) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = true;
+          modeJeuFiche24 = false;
+          suiteMemoireF21 = new Array();
+          etapeSaisieF21 = 0;
+          questionActuelle = null;
+          ajouterNouvelleImageFiche21(donneesActuelles, '');
+        } else if (ficheCourante === 24) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = true;
+          modeJeuFiche25 = false;
+          indexChiffreCibleF24 = null;
+          nomChiffreCibleF24 = null;
+          chiffreL1ValideF24 = false;
+          ciblesTrouveesF24 = new Array();
+          chiffresF24Termines = new Array();
+          questionActuelle = null;
+          choisirChiffreFiche24(donneesActuelles, '');
+        } else if (ficheCourante === 25) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = false;
+          modeJeuFiche25 = true;
+          modeJeuFiche26 = false;
+          etapeAlphabetF25 = 0;
+          partieTermineeFiche25 = false;
+          questionActuelle = null;
+          annoncerLettreFiche25(donneesActuelles, '');
+        } else if (ficheCourante === 26) {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = false;
+          modeJeuFiche25 = false;
+          modeJeuFiche26 = true;
+          indexMotF26 = null;
+          nomMotF26 = null;
+          etapeLettreF26 = 0;
+          motsF26Trouves = new Array();
+          questionActuelle = null;
+          parler('Choisis une image puis appuie dans l\'ordre sur les quatre lettres qui composent son nom.');
+        } else {
+          modeJeuFiche1 = false;
+          modeJeuFiche3 = false;
+          modeJeuL1_4X = false;
+          modeJeuGroupeC = false;
+          modeJeuFiche5 = false;
+          modeJeuFiche15 = false;
+          modeJeuFiche16 = false;
+          modeJeuFiche21 = false;
+          modeJeuFiche24 = false;
+          modeJeuFiche25 = false;
+          modeJeuFiche26 = false;
+          nouvelleQuestion();
+        }
+      } else if (type === 'repete') {
+        bip(580, 100);
+        if (modeJeu && modeJeuFiche1) {
+          if (partieTermineeFiche1) {
+            parler('C\'est fini ! Appuie sur Stop puis sur Jeu pour recommencer.');
+          } else if (cibleFiche1) {
+            parler('Trouve l\'autre moitié de ' + cibleFiche1 + '.');
+          } else {
+            parler('Appuie sur la case départ.');
+          }
+        } else if (modeJeu && modeJeuFiche3) {
+          const cfgBinaire = CONFIG_FICHES_BINAIRE[ficheCourante];
+          if (objetCibleFiche3) {
+            parler(objetCibleFiche3 + ' : appuie sur ' + cfgBinaire.boutonsReponse + '.');
+          } else {
+            parler(cfgBinaire.regle);
+          }
+        } else if (modeJeu && modeJeuL1_4X) {
+          const cfg = CONFIG_FICHES_L1_4X[ficheCourante];
+          if (cfg) {
+            if (nomModeleL1_4X) {
+              const cibles = cfg.associations[indexModeleL1_4X] || [];
+              const restantes = cibles.length - casesTrouveesL1_4X.length;
+              parler(cfg.rappelModele(nomModeleL1_4X, restantes));
+            } else {
+              parler(cfg.consigne);
+            }
+          }
+        } else if (modeJeu && modeJeuGroupeC) {
+          const cfgGroupeC = CONFIG_FICHES_GROUPE_C[ficheCourante];
+          if (cfgGroupeC) {
+            if (nomQuestionGroupeC) {
+              parler(cfgGroupeC.choixQuestion(nomQuestionGroupeC));
+            } else {
+              parler(cfgGroupeC.regle);
+            }
+          }
+        } else if (modeJeu && modeJeuFiche5) {
+          if (actionCibleNomFiche5) {
+            parler('Qu\'est-ce qui est nécessaire pour ' + actionCibleNomFiche5 + ' ?');
+          } else {
+            parler('Appuie sur une image indiquant une action puis sur l\'objet qui s\'y rapporte.');
+          }
+        } else if (modeJeu && modeJeuFiche15) {
+          if (nomMotF15) {
+            const rang = (etapeSyllabeF15 === 0) ? 'première' : 'deuxième';
+            parler('Appuie sur la ' + rang + ' syllabe de ' + nomMotF15 + '.');
+          } else {
+            parler('Appuie sur une image entière puis dans l\'ordre sur chaque syllabe qui compose le mot.');
+          }
+        } else if (modeJeu && modeJeuFiche16) {
+          if (nomReveilF16) {
+            const restantes = 2 - ciblesTrouveesF16.length;
+            parler('Trouve encore ' + restantes + ' petit' + (restantes > 1 ? 's' : '') + ' réveil' + (restantes > 1 ? 's' : '') + ' pour ' + nomReveilF16 + '.');
+          } else {
+            parler('Appuie sur un point noir près d\'un gros réveil puis sur les cases roses et bleues qui indiquent la même heure.');
+          }
+        } else if (modeJeu && modeJeuFiche17) {
+          if (comptineActiveF17) {
+            const comptineRep = COMPTINES_FICHE17[comptineActiveF17];
+            const lameRep = comptineRep.notes[etapeNoteF17][0];
+            allumerLameGuideeF17(lameRep, true);
+            jouerNoteXylophone(NOTES_XYLOPHONE_F18[lameRep]);
+            ecranLcd.textContent = comptineRep.titre + ' : ' + (donneesActuelles[lameRep] || '');
+          } else {
+            parler('Choisis une comptine en appuyant sur son titre : Au clair de la lune, Frère Jacques ou Meunier tu dors.');
+          }
+        } else if (modeJeu && modeJeuFiche18) {
+          if (sequenceF18.length > 0 && !lectureSequenceEnCoursF18) {
+            jouerSequenceF18(donneesActuelles);
+          }
+        } else if (modeJeu && modeJeuFiche21) {
+          if (suiteMemoireF21.length > 0) {
+            const dernierIndex = suiteMemoireF21[suiteMemoireF21.length - 1];
+            const dernierNom = (donneesActuelles[dernierIndex] || '').trim();
+            if (suiteMemoireF21.length === 1) {
+              parler('Appuie sur ' + dernierNom + '.');
+            } else if (suiteMemoireF21.length === 2) {
+              parler('Appuie sur l\'image précédente puis sur ' + dernierNom + '.');
+            } else {
+              parler('Appuie dans l\'ordre sur les images précédentes puis sur ' + dernierNom + '.');
+            }
+          }
+        } else if (modeJeu && modeJeuFiche24) {
+          if (nomChiffreCibleF24) {
+            if (!chiffreL1ValideF24) {
+              parler('Appuie sur le chiffre ' + nomChiffreCibleF24 + ' sur la première ligne puis sur les images en dessous qui correspondent.');
+            } else {
+              const restantes = 4 - ciblesTrouveesF24.length;
+              const nbTexte = (restantes === 1) ? 'une' : restantes;
+              parler('Trouve encore ' + nbTexte + ' image' + (restantes > 1 ? 's' : '') + ' correspondant au chiffre ' + nomChiffreCibleF24 + '.');
+            }
+          }
+        } else if (modeJeu && modeJeuFiche25) {
+          if (partieTermineeFiche25) {
+            parler('Tu as terminé tout l\'alphabet ! Appuie sur Stop puis sur Jeu pour recommencer.');
+          } else {
+            annoncerLettreFiche25(donneesActuelles, '');
+          }
+        } else if (modeJeu && modeJeuFiche26) {
+          if (nomMotF26) {
+            const rangs = new Array('première', 'deuxième', 'troisième', 'quatrième');
+            parler('Appuie sur la ' + rangs[etapeLettreF26] + ' lettre de ' + nomMotF26 + '.');
+          } else {
+            parler('Choisis une image puis appuie dans l\'ordre sur les quatre lettres qui composent son nom.');
+          }
+        } else if (modeJeu && questionActuelle !== null) {
+          parler('Où est : ' + donneesActuelles[questionActuelle]);
+        } else if (ficheCourante === 0) {
+          parler('Utilise les flèches violettes pour te rendre sur la fiche de ton choix.');
+        } else {
+          parler('Appuie sur le bouton Jeu pour commencer.');
+        }
+      } else if (type === 'score') {
+        bip(620, 100);
+        parler('Tu as ' + score + ' bonnes réponses sur ' + totalQuestions + '.');
+      }
+    }
+
+    function nouvelleQuestion() {
+      const donneesActuelles = bibliotheque.donnees[ficheCourante] || {};
+      const clesJouables = obtenirClesJouables(donneesActuelles);
+      if (clesJouables.length === 0) return;
+      const rand = clesJouables[Math.floor(Math.random() * clesJouables.length)];
+      questionActuelle = parseInt(rand, 10);
+      totalQuestions++;
+      parler('Trouve : ' + donneesActuelles[questionActuelle]);
+    }
+
+    function effacerFicheActuelle() {
+      if (confirm('Effacer toutes les cases de la fiche ' + ficheCourante + ' ?')) {
+        bibliotheque.donnees[ficheCourante] = {};
+        sauvegarderLocal();
+        dessiner();
+      }
+    }
+
+    function exporterSauvegarde() {
+      const contenuJs = 'window.DONNEES_ORDIBABY_EXTERNE = ' + JSON.stringify(bibliotheque) + ';';
+      const dataStr = 'data:application/javascript;charset=utf-8,' + encodeURIComponent(contenuJs);
+      const a = document.createElement('a');
+      a.setAttribute('href', dataStr);
+      a.setAttribute('download', 'donnees_ordibaby.js');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function importerSauvegarde(event) {
+      const fichiers = event.target.files;
+      if (!fichiers || fichiers.length === 0) return;
+      const fichier = fichiers.item(0);
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const contenu = JSON.parse(e.target.result);
+          if (contenu && contenu.donnees) {
+            bibliotheque = contenu;
+            if (!bibliotheque.noms) bibliotheque.noms = {};
+            if (!bibliotheque.calibrage) bibliotheque.calibrage = { w: 100, h: 72, t: 4 };
+            sauvegarderLocal();
+            if (typeof initialiserTout === 'function') {
+              initialiserTout();
+            } else {
+              initialiserSelecteur();
+              dessiner();
+            }
+            alert('Les 26 fiches ont bien été restaurées !');
+          } else {
+            alert('Structure du fichier JSON non reconnue.');
+          }
+        } catch (err) {
+          alert('Erreur de lecture du fichier : ' + err.message);
+        }
+      };
+      reader.readAsText(fichier);
+      event.target.value = '';
+    }
+
+    function initialiserTout() {
+      try {
+        const cal = bibliotheque.calibrage || { w: 100, h: 72, t: 4 };
+        if (matriceEl) {
+          matriceEl.style.width = cal.w + '%';
+          matriceEl.style.height = cal.h + '%';
+          matriceEl.style.marginTop = cal.t + 'mm';
+        }
+        const sw = document.getElementById('slider-w');
+        const sh = document.getElementById('slider-h');
+        const st = document.getElementById('slider-t');
+        if (sw) sw.value = cal.w;
+        if (sh) sh.value = cal.h;
+        if (st) st.value = cal.t;
+      } catch (e) {}
+
+      let barre = document.getElementById('barre-reglages');
+      if (!barre) {
+        barre = document.createElement('div');
+        barre.id = 'barre-reglages';
+        barre.style.cssText = 'position:fixed;top:5px;left:5px;background:#fff;padding:5px;z-index:9999;';
+        document.body.appendChild(barre);
+      }
+
+      let sel = document.getElementById('select-fiche') || barre.querySelector('select');
+      if (!sel) {
+        sel = document.createElement('select');
+        sel.id = 'select-fiche';
+        barre.insertBefore(sel, barre.firstChild);
+      }
+      sel.onchange = function() { changerFiche(this.value); };
+      sel.style.cssText = 'color:#000 !important;background:#fff !important;font-size:12px !important;padding:2px 6px;min-width:140px;display:inline-block !important;visibility:visible !important;';
+      sel.innerHTML = '';
+
+      for (let i = 0; i <= 26; i++) {
+        const opt = document.createElement('option');
+        opt.value = i;
+        const casesFiche = (bibliotheque.donnees && bibliotheque.donnees[i]) ? bibliotheque.donnees[i] : {};
+        const nbCases = obtenirClesJouables(casesFiche).length;
+        const nomDefaut = (i === 0) ? '0 - Table des jeux' : ('Fiche ' + i);
+        const nom = (bibliotheque.noms && bibliotheque.noms[i]) ? bibliotheque.noms[i] : nomDefaut;
+        opt.textContent = (i === 0) ? nom : (nom + ' (' + nbCases + ' cases)');
+        if (i === ficheCourante) opt.selected = true;
+        sel.appendChild(opt);
+      }
+
+      dessiner();
+    }
+
+    // Ajout automatique d'un bouton Plein Écran
+    (function ajouterPleinEcran() {
+      const ecran = document.getElementById('ecran-tablette') || document.body;
+      const btnFs = document.createElement('button');
+      btnFs.textContent = '⛶';
+      btnFs.title = 'Plein écran';
+      btnFs.style.cssText = 'position:absolute;top:4px;right:34px;background:rgba(0,0,0,0.25);color:white;border:none;border-radius:50%;width:24px;height:24px;font-size:13px;cursor:pointer;z-index:20;';
+      
+      btnFs.onclick = function() {
+        const docEl = document.documentElement;
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          if (docEl.requestFullscreen) {
+            docEl.requestFullscreen().catch(function() {});
+          } else if (docEl.webkitRequestFullscreen) {
+            docEl.webkitRequestFullscreen();
+          }
+        } else {
+          if (document.exitFullscreen) {
+            document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        }
+      };
+      ecran.appendChild(btnFs);
+
+      const barre = document.getElementById('barre-reglages');
+      if (barre) barre.style.right = '64px';
+    })();
+
+    // Indicateur discret du numéro de fiche en haut à gauche (hors mode édition)
+    const badgeFiche = document.createElement('div');
+    badgeFiche.id = 'badge-numero-fiche';
+    badgeFiche.style.cssText = 'position:absolute;top:4px;left:6px;background:rgba(0,0,0,0.25);color:white;border-radius:12px;padding:3px 9px;font-size:11px;font-weight:bold;z-index:20;pointer-events:none;letter-spacing:0.3px;';
+    document.getElementById('ecran-tablette').appendChild(badgeFiche);
+
+    function mettreAJourBadgeFiche() {
+      if (!badgeFiche) return;
+      if (modeEdition) {
+        badgeFiche.style.display = 'none';
+      } else {
+        badgeFiche.style.display = 'block';
+        badgeFiche.textContent = (ficheCourante === 0) ? 'Table des jeux' : ('Fiche ' + ficheCourante);
+      }
+    }
+    mettreAJourBadgeFiche();
+
+    // Adaptation automatique à l'écran réel de la tablette Android
+
+    // Adaptation automatique à l'écran réel de la tablette Android
+    (function adapterEcranAndroid() {
+      const ecran = document.getElementById('ecran-tablette');
+      const matrice = document.getElementById('matrice');
+      const rangee = document.getElementById('rangee-boutons');
+
+      if (ecran) {
+        ecran.style.width = '100vw';
+        ecran.style.height = '100dvh';
+        ecran.style.maxWidth = '100%';
+        ecran.style.maxHeight = '100%';
+        ecran.style.padding = '8px 12px 10px 12px';
+        ecran.style.display = 'flex';
+        ecran.style.flexDirection = 'column';
+        ecran.style.justifyContent = 'space-between';
+      }
+
+      if (matrice) {
+        matrice.style.flex = '1 1 auto';
+        matrice.style.minHeight = '0';
+        matrice.style.height = 'auto';
+        matrice.style.marginTop = '22px';
+      }
+
+      if (rangee) {
+        rangee.style.flex = '0 0 auto';
+        rangee.style.width = '45%';
+        rangee.style.margin = '0 auto';
+        rangee.style.height = '48px';
+        rangee.style.minHeight = '48px';
+        rangee.style.display = 'flex';
+        rangee.style.justifyContent = 'space-between';
+        rangee.style.alignItems = 'center';
+        rangee.style.padding = '2px 0';
+      }
+
+      const boutons = document.querySelectorAll('.btn-rond');
+      boutons.forEach(function(b) {
+        b.style.width = '36px';
+        b.style.height = '36px';
+        b.style.fontSize = b.classList.contains('btn-violet') ? '10px' : '7.5px';
+        b.style.flexShrink = '0';
+      });
+    })();
+
+    // Ajout automatique du bouton Copier/Coller vers une autre fiche
+    (function ajouterCopierFiche() {
+      const barre = document.getElementById('barre-reglages');
+      if (!barre) return;
+
+      const btnCopier = document.createElement('button');
+      btnCopier.className = 'btn-mini';
+      btnCopier.textContent = '📋 Copier vers...';
+      btnCopier.title = 'Copier cette fiche vers un autre numéro (1 à 26)';
+      btnCopier.style.backgroundColor = '#8e44ad';
+
+      btnCopier.onclick = function() {
+        const destStr = prompt('Copier la Fiche ' + ficheCourante + ' vers quel numéro de fiche (1 à 26) ?', '');
+        if (!destStr) return;
+        const dest = parseInt(destStr, 10);
+        if (isNaN(dest) || dest < 1 || dest > 26) {
+          alert('Veuillez entrer un numéro valide entre 1 et 26.');
+          return;
+        }
+        if (dest === ficheCourante) {
+          alert('La fiche de destination doit être différente de la fiche actuelle.');
+          return;
+        }
+        const casesDest = bibliotheque.donnees[dest] ? Object.keys(bibliotheque.donnees[dest]).length : 0;
+        if (casesDest > 0) {
+          if (!confirm('La Fiche ' + dest + ' contient déjà ' + casesDest + ' cases. Voulez-vous la remplacer ?')) {
+            return;
+          }
+        }
+
+        const sourceDonnees = bibliotheque.donnees[ficheCourante] || {};
+        bibliotheque.donnees[dest] = JSON.parse(JSON.stringify(sourceDonnees));
+        if (bibliotheque.noms[ficheCourante]) {
+          bibliotheque.noms[dest] = bibliotheque.noms[ficheCourante];
+        }
+
+        if (confirm('Copie réussie vers la Fiche ' + dest + ' !\nVoulez-vous vider la Fiche ' + ficheCourante + ' d\'origine ?')) {
+          bibliotheque.donnees[ficheCourante] = {};
+          delete bibliotheque.noms[ficheCourante];
+        }
+
+        ficheCourante = dest;
+        sauvegarderLocal();
+        if (typeof initialiserTout === 'function') {
+          initialiserTout();
+        } else {
+          initialiserSelecteur();
+          dessiner();
+        }
+      };
+
+      const btnRenommer = barre.querySelector('button');
+      if (btnRenommer && btnRenommer.nextSibling) {
+        barre.insertBefore(btnCopier, btnRenommer.nextSibling);
+      } else {
+        barre.appendChild(btnCopier);
+      }
+    })();
+
+    // Superposition automatique des images (Fiche01.png à Fiche26.png) sur la zone des cases
+    (function ajouterFondFiche() {
+      const barre = document.getElementById('barre-reglages');
+      const matrice = document.getElementById('matrice');
+      if (!matrice) return;
+
+      matrice.style.backgroundSize = '100% 100%';
+      matrice.style.backgroundRepeat = 'no-repeat';
+      matrice.style.backgroundPosition = 'center';
+
+      const styleTag = document.createElement('style');
+      styleTag.textContent =
+        '#matrice:not(.mode-jeu-opaque) .case.activee { background-color: rgba(46, 204, 113, 0.18) !important; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }' +
+        '#matrice:not(.mode-jeu-opaque) .case { text-shadow: 0 0 2px #fff; }';
+      document.head.appendChild(styleTag);
+
+      function chargerImageAuto(num) {
+        const numFormate = (num < 10 ? '0' : '') + num;
+        const nomFichier = 'Fiche' + numFormate + '.png';
+        const imgTest = new Image();
+        imgTest.onload = function() {
+          matrice.style.backgroundImage = 'url("' + nomFichier + '")';
+        };
+        imgTest.onerror = function() {
+          matrice.style.backgroundImage = 'none';
+        };
+        imgTest.src = nomFichier;
+      }
+
+      if (barre) {
+        const inputImg = document.createElement('input');
+        inputImg.type = 'file';
+        inputImg.accept = 'image/*';
+        inputImg.style.display = 'none';
+        inputImg.onchange = function(e) {
+          const f = e.target.files && e.target.files.item(0);
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = function(ev) {
+            matrice.style.backgroundImage = 'url("' + ev.target.result + '")';
+          };
+          reader.readAsDataURL(f);
+          e.target.value = '';
+        };
+
+        const btnImg = document.createElement('button');
+        btnImg.className = 'btn-mini';
+        btnImg.textContent = '🖼️ Image';
+        btnImg.title = 'Choisir une image de fond manuellement';
+        btnImg.style.backgroundColor = '#16a085';
+        btnImg.onclick = function() { inputImg.click(); };
+
+        barre.appendChild(btnImg);
+        barre.appendChild(inputImg);
+      }
+
+      const ancienChangerFiche = window.changerFiche;
+      window.changerFiche = function(num) {
+        if (typeof ancienChangerFiche === 'function') ancienChangerFiche(num);
+        chargerImageAuto(parseInt(num, 10));
+      };
+
+      chargerImageAuto(ficheCourante);
+    })();
+
+    // Zoom horizontal à deux doigts (uniquement sur écrans tactiles) + proposition de sauvegarde après inaction
+    (function activerZoomHorizontalTactile() {
+      const estTactile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      if (!estTactile || !matriceEl) return;
+
+      // Autorise la détection propre des gestes à 2 doigts sur la matrice
+      matriceEl.style.touchAction = 'none';
+
+      let distanceHorizInitiale = 0;
+      let largeurInitialePct = 100;
+      let zoomEnCours = false;
+      let timerProposerSauvegarde = null;
+
+      // Bannière discrète de proposition de sauvegarde dans donnees_ordibaby.js
+      const banniereSave = document.createElement('div');
+      banniereSave.style.cssText = 'display:none;position:absolute;top:34px;left:50%;transform:translateX(-50%);background:rgba(44,62,80,0.95);color:#fff;padding:6px 12px;border-radius:18px;font-size:12px;z-index:50;align-items:center;gap:8px;box-shadow:0 3px 10px rgba(0,0,0,0.4);white-space:nowrap;';
+      banniereSave.innerHTML =
+        '<span id="txt-zoom-save">Largeur : 100%</span>' +
+        '<button id="btn-zoom-oui" style="background:#27ae60;color:#fff;border:none;border-radius:12px;padding:4px 10px;font-weight:bold;cursor:pointer;">💾 Sauver .js</button>' +
+        '<button id="btn-zoom-non" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:12px;padding:4px 8px;cursor:pointer;">✕</button>';
+      document.getElementById('ecran-tablette').appendChild(banniereSave);
+
+      document.getElementById('btn-zoom-oui').onclick = function() {
+        banniereSave.style.display = 'none';
+        exporterSauvegarde();
+      };
+      document.getElementById('btn-zoom-non').onclick = function() {
+        banniereSave.style.display = 'none';
+      };
+
+      function distanceHorizontale(touches) {
+        return Math.abs(touches[0].clientX - touches[1].clientX);
+      }
+
+      matriceEl.addEventListener('touchstart', function(e) {
+        if (e.touches && e.touches.length === 2) {
+          const dx = distanceHorizontale(e.touches);
+          if (dx > 15) {
+            zoomEnCours = true;
+            distanceHorizInitiale = dx;
+            largeurInitialePct = (bibliotheque.calibrage && bibliotheque.calibrage.w) ? bibliotheque.calibrage.w : 100;
+            if (timerProposerSauvegarde) {
+              clearTimeout(timerProposerSauvegarde);
+              timerProposerSauvegarde = null;
+            }
+            banniereSave.style.display = 'none';
+            e.preventDefault();
+          }
+        }
+      }, { passive: false });
+
+      matriceEl.addEventListener('touchmove', function(e) {
+        if (!zoomEnCours || !e.touches || e.touches.length !== 2) return;
+        e.preventDefault();
+        const dxActuel = distanceHorizontale(e.touches);
+        if (dxActuel <= 10) return;
+
+        const ratio = dxActuel / distanceHorizInitiale;
+        let nouvelleLargeur = Math.round(largeurInitialePct * ratio);
+        if (nouvelleLargeur < 40) nouvelleLargeur = 40;
+        if (nouvelleLargeur > 100) nouvelleLargeur = 100;
+
+        bibliotheque.calibrage.w = nouvelleLargeur;
+        appliquerCalibrage();
+        sauvegarderLocal();
+        ecranLcd.textContent = 'Largeur écran : ' + nouvelleLargeur + ' %';
+      }, { passive: false });
+
+      function terminerGesteZoom(e) {
+        if (!zoomEnCours) return;
+        if (!e.touches || e.touches.length < 2) {
+          zoomEnCours = false;
+          if (timerProposerSauvegarde) clearTimeout(timerProposerSauvegarde);
+          timerProposerSauvegarde = setTimeout(function() {
+            const wActuel = bibliotheque.calibrage.w || 100;
+            document.getElementById('txt-zoom-save').textContent = 'Largeur (' + wActuel + '%) — Sauver dans .js ?';
+            banniereSave.style.display = 'flex';
+          }, 1600);
+        }
+      }
+
+      matriceEl.addEventListener('touchend', terminerGesteZoom);
+      matriceEl.addEventListener('touchcancel', terminerGesteZoom);
+    })();
+
+    // Chargement automatique de donnees_ordibaby.js s'il est dans le même dossier (compatible file:// PC & Mobile)
+    (function chargerDonneesAuto() {
+      const scriptExt = document.createElement('script');
+      scriptExt.src = 'donnees_ordibaby.js?nocache=' + Date.now();
+      scriptExt.onload = function() {
+        if (window.DONNEES_ORDIBABY_EXTERNE && window.DONNEES_ORDIBABY_EXTERNE.donnees) {
+          bibliotheque = window.DONNEES_ORDIBABY_EXTERNE;
+          if (!bibliotheque.noms) bibliotheque.noms = {};
+          if (!bibliotheque.calibrage) bibliotheque.calibrage = { w: 100, h: 72, t: 4 };
+          localStorage.setItem('ordibaby_biblio_26', JSON.stringify(bibliotheque));
+          initialiserTout();
+          ecranLcd.textContent = 'Prêt (Fiches chargées automatiquement)';
+        } else {
+          initialiserTout();
+        }
+      };
+      scriptExt.onerror = function() {
+        initialiserTout();
+      };
+      document.body.appendChild(scriptExt);
+    })();
+
+  </script>
+</body>
+</html>
+
