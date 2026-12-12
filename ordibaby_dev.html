@@ -1255,6 +1255,35 @@
       }
     }
 
+    function preparerTexteVocal(texte) {
+      let vocal = String(texte);
+
+      // 1. Fiche 18 : forcer la prononciation française de "Simon"
+      vocal = vocal.replace(/\bSimon\b/g, 'Simont');
+
+      // 2. Fiche 16 : forcer la liaison "vinté" pour tout "vingt et"
+      vocal = vocal.replace(/\bvingt et\b/gi, 'vinté');
+
+      // 3. Fiche 15 : syllabes isolées mal prononcées par la synthèse vocale
+      const PHONETIQUE_SYLLABES = {
+        'to': 'tau',
+        'teau': 'tau',
+        'râ': 'ra',
+        'rô': 'rau',
+        'rop': 'rau',
+        'lo': 'l\'eau',
+        'phin': 'fin'
+      };
+      vocal = vocal.replace(/(^|[\s:«"])(to|teau|rop|lo|phin)(?=[.!?,»"\s]*$)/gi, function(match, prefixe, syllabe) {
+        return prefixe + PHONETIQUE_SYLLABES[syllabe.toLowerCase()];
+      });
+
+      // 4. Fiche 25 : lettre Y majuscule isolée (ex: "Y" ou "Y comme yaourt", sans toucher au y minuscule de la Fiche 26)
+      vocal = vocal.replace(/(^|[\s:«"])Y(?=[\s.!?,»"]|$)/g, '$1i grec');
+
+      return vocal;
+    }
+
     function parler(texte, apresParole) {
       ecranLcd.textContent = texte;
       if (timerApresParole) {
@@ -1274,7 +1303,8 @@
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
           window.speechSynthesis.cancel();
         }
-        const u = new SpeechSynthesisUtterance(texte + ' .');
+        const texteVocal = preparerTexteVocal(texte);
+        const u = new SpeechSynthesisUtterance(texteVocal + ' .');
         u.lang = 'fr-FR';
         u.rate = 0.92;
         let termine = false;
