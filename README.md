@@ -49,6 +49,16 @@ Ouvrez simplement **ordibaby.html** dans votre navigateur web (PC, tablette ou s
 
 ---
 
+### 4. Dépannage : prononciation anglophone sur Android (Samsung)
+
+Sur Android, le navigateur utilise le moteur de synthèse vocale (*Text-to-Speech*) configuré par défaut sur l'appareil. Sur certains smartphones (notamment **Samsung**), le moteur installé par défaut peut prononcer certaines syllabes courtes à l'anglaise (par exemple *« Hi »* sur la Fiche 15).
+
+Pour retrouver une prononciation française optimale :
+1. Ouvrez les **Paramètres** de votre appareil Android.
+2. Recherchez **Synthèse vocale** (ou accédez à *Gestion globale → Langues et saisie → Synthèse vocale*).
+3. Appuyez sur **Moteur préféré** et sélectionnez **Reconnaissance et synthèse vocale de Google** (*Services vocaux de Google*) à la place du moteur Samsung.
+4. Vérifiez que la langue est réglée sur **Français (France)**, puis relancez votre navigateur.
+
 ## Licence du code source
 
 Le code source original de ce simulateur (HTML, CSS et JavaScript) est mis à disposition librement à des fins éducatives et personnelles sous licence MIT.
