@@ -2,6 +2,9 @@
 
 Un simulateur autonome en HTML5 / JavaScript permettant de redonner vie aux **26 activités éducatives** du jouet **Ordi Baby** (Nathan) sur ordinateur, tablette et smartphone, directement depuis un navigateur web moderne, **sans installation ni connexion internet**.
 
+> **[Testez la démonstration en ligne (avec grilles vierges)](https://pulsar33.github.io/ordibaby-web/ordibaby.html)**  
+> *Découvrez l'interface, les consignes vocales et le xylophone directement dans votre navigateur sans rien télécharger.*
+
 > **Avertissement légal & Propriété intellectuelle**  
 > Ce projet est une initiative indépendante, gratuite et non commerciale réalisée dans un but de préservation numérique et d'usage éducatif privé.  
 > **« Ordi Baby »** et **« Nathan »** sont des marques déposées appartenant à leurs propriétaires respectifs. **« Simon »** est une marque déposée appartenant à Hasbro. Ce dépôt n'est ni affilié, ni approuvé, ni sponsorisé par les éditions Nathan ni par Hasbro.  
