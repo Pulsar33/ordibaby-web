@@ -3228,7 +3228,7 @@
       }
     })();
 
-    // Superposition automatique des images (Fiche01.png à Fiche26.png) sur la zone des cases
+    // Superposition automatique des images (Fiche00.png à Fiche26.png) - Version légère anti-veille
     (function ajouterFondFiche() {
       const barre = document.getElementById('barre-reglages');
       const matrice = document.getElementById('matrice');
@@ -3244,18 +3244,45 @@
         '#matrice:not(.mode-jeu-opaque) .case { text-shadow: 0 0 2px #fff; }';
       document.head.appendChild(styleTag);
 
-      function chargerImageAuto(num) {
+      let compteurReveil = 0;
+      let imageManuelleActive = false;
+
+      function chargerImageAuto(num, tentative) {
+        imageManuelleActive = false;
+        const essai = tentative || 0;
         const numFormate = (num < 10 ? '0' : '') + num;
-        const nomFichier = 'Fiche' + numFormate + '.png';
+        const suffixe = (compteurReveil > 0) ? ('#v' + compteurReveil) : '';
+        const nomFichier = 'Fiche' + numFormate + '.png' + suffixe;
+
         const imgTest = new Image();
         imgTest.onload = function() {
-          matrice.style.backgroundImage = 'url("' + nomFichier + '")';
+          if (ficheCourante === num && !imageManuelleActive) {
+            matrice.style.backgroundImage = 'url("' + nomFichier + '")';
+          }
         };
         imgTest.onerror = function() {
-          matrice.style.backgroundImage = 'none';
+          // Après une mise en veille, Firefox Android peut avoir besoin de 150 ms pour réactiver l'accès file://
+          if (essai < 3 && ficheCourante === num && !imageManuelleActive) {
+            compteurReveil++;
+            setTimeout(function() {
+              chargerImageAuto(num, essai + 1);
+            }, 200);
+          } else if (ficheCourante === num && !imageManuelleActive) {
+            matrice.style.backgroundImage = 'none';
+          }
         };
         imgTest.src = nomFichier;
       }
+
+      // Réveil propre lors de la sortie de veille de la tablette
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible' && !imageManuelleActive) {
+          compteurReveil++;
+          setTimeout(function() {
+            chargerImageAuto(ficheCourante, 0);
+          }, 150);
+        }
+      });
 
       if (barre) {
         const inputImg = document.createElement('input');
@@ -3267,6 +3294,7 @@
           if (!f) return;
           const reader = new FileReader();
           reader.onload = function(ev) {
+            imageManuelleActive = true;
             matrice.style.backgroundImage = 'url("' + ev.target.result + '")';
           };
           reader.readAsDataURL(f);
@@ -3287,10 +3315,10 @@
       const ancienChangerFiche = window.changerFiche;
       window.changerFiche = function(num) {
         if (typeof ancienChangerFiche === 'function') ancienChangerFiche(num);
-        chargerImageAuto(parseInt(num, 10));
+        chargerImageAuto(parseInt(num, 10), 0);
       };
 
-      chargerImageAuto(ficheCourante);
+      chargerImageAuto(ficheCourante, 0);
     })();
 
     // Zoom horizontal à deux doigts (uniquement sur écrans tactiles) + proposition de sauvegarde après inaction
